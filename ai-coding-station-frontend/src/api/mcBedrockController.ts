@@ -1,6 +1,10 @@
 import request from '@/request'
 import { APP_API_BASE_URL } from '@/config/env'
-import { parseFilenameFromContentDisposition, triggerBlobDownload } from '@/utils/fileDownload'
+import {
+  parseFilenameFromContentDisposition,
+  triggerBlobDownload,
+  triggerNativeDownload,
+} from '@/utils/fileDownload'
 
 export type McViewerRole = 'ADMIN' | 'VISITOR'
 
@@ -186,15 +190,12 @@ export async function downloadMcPack(id: string, fallbackName: string) {
   triggerBlobDownload(blob, name)
 }
 
-export async function downloadMcWorld(folder: string) {
+export function downloadMcWorld(folder: string) {
   const url = `${APP_API_BASE_URL}/mc/admin/world/download?folder=${encodeURIComponent(folder)}`
-  const res = await fetch(url, { credentials: 'include' })
-  if (!res.ok) {
-    throw new Error('下载失败')
-  }
-  const blob = await res.blob()
-  const name =
-    parseFilenameFromContentDisposition(res.headers.get('content-disposition') || undefined) ||
-    `${folder}.zip`
-  triggerBlobDownload(blob, name)
+  triggerNativeDownload(url)
+}
+
+export function downloadMcBackup(filename: string) {
+  const url = `${APP_API_BASE_URL}/mc/admin/backup/download?filename=${encodeURIComponent(filename)}`
+  triggerNativeDownload(url)
 }

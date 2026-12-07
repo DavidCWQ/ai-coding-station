@@ -4,6 +4,7 @@ import { Modal, message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 
 import {
+  downloadMcBackup,
   downloadMcPack,
   downloadMcWorld,
   getMcAdminConsole,
@@ -319,12 +320,14 @@ const onDeletePack = (pack: McPackVO) => {
   )
 }
 
-const onDownload = async (w: McWorldVO) => {
-  try {
-    await downloadMcWorld(w.folder)
-  } catch (e) {
-    message.error(getErrorMessage(e, '下载失败'))
-  }
+const onDownload = (w: McWorldVO) => {
+  downloadMcWorld(w.folder)
+  message.info('正在打包下载，浏览器会显示进度')
+}
+
+const onDownloadBackup = (b: McBackupVO) => {
+  downloadMcBackup(b.filename)
+  message.info('已开始下载备份')
 }
 
 const onDownloadPack = async (pack: McPackVO) => {
@@ -651,7 +654,9 @@ onUnmounted(() => {
           </ul>
 
           <h3>备份</h3>
-          <p class="realm__hint">每天 04:48 UTC(+8) 会自动备份一份。点「备份」不会停服，会在存档里加一张可切换的卡片，这里再留一份压缩包。</p>
+          <p class="realm__hint">
+            每天 04:48 UTC(+8) 会自动备份一份。点「备份」不会停服，会在存档里加一张卡片，这里再留一份压缩包。右侧「下载」直接发已打好的包，不用再等打包。
+          </p>
           <div class="realm__backup-cards">
             <article v-for="b in consoleVo.backups" :key="b.filename" class="backup-card">
               <div class="backup-card__art" />
@@ -659,6 +664,7 @@ onUnmounted(() => {
                 <h3>世界备份</h3>
                 <p>{{ fmtTime(b.createdEpochMs) }} · {{ fmtSize(b.sizeBytes) }}</p>
                 <small>{{ b.filename }}</small>
+                <button type="button" @click="onDownloadBackup(b)">下载</button>
                 <button type="button" class="is-danger" :disabled="busy" @click="onDeleteBackup(b)">删除</button>
               </div>
             </article>
@@ -1160,6 +1166,7 @@ onUnmounted(() => {
 }
 .backup-card__soil button {
   margin-top: 8px;
+  margin-right: 8px;
 }
 .realm__rules li label {
   display: flex;

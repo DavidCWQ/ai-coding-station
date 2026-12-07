@@ -12,6 +12,8 @@ import com.cwq.project_aicodingstation.mc.vo.McDownload;
 import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.OutputStream;
+
 public interface McBedrockService {
 
     McConsoleVO visitorConsole();
@@ -20,7 +22,13 @@ public interface McBedrockService {
 
     Resource worldIcon(String folder, boolean admin);
 
-    Resource downloadWorld(String folder);
+    /** 开流前校验世界存在，错误可仍以 JSON 返回。 */
+    void ensureWorldDownloadable(String folder);
+
+    /** 边压边写，供 HTTP 流式下载。 */
+    void writeWorldZip(String folder, OutputStream out);
+
+    Resource downloadBackup(String filename);
 
     McDownload downloadPack(String id);
 

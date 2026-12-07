@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,6 +60,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -113,18 +115,26 @@ public class McBedrockServiceImpl implements McBedrockService {
     }
 
     @Override
-    public Resource downloadWorld(String folder) {
+    public void ensureWorldDownloadable(String folder) {
+        requireConfigured();
+        resolveWorldDir(folder);
+    }
+
+    @Override
+    public void writeWorldZip(String folder, OutputStream out) {
         requireConfigured();
         Path world = resolveWorldDir(folder);
-        Path zip;
         try {
-            zip = Files.createTempFile("mc-world-", ".zip");
-            zip.toFile().deleteOnExit();
-            zipWorld(world, zip);
+            zipWorld(world, out);
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "打包世界失败");
         }
-        return new FileSystemResource(zip);
+    }
+
+    @Override
+    public Resource downloadBackup(String filename) {
+        requireConfigured();
+        return new FileSystemResource(resolveBackupFile(filename));
     }
 
     @Override
@@ -1303,9 +1313,17 @@ public class McBedrockServiceImpl implements McBedrockService {
         return uniqueCloneDir(safe, stamp).getFileName().toString();
     }
 
-    private void zipWorld(Path world, Path zip) throws IOException {
-        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zip));
+    private void zipWorld(Path world, OutputStream out) throws IOException {
+        // 不关闭 HTTP 响应流；LevelDB 本身已压缩，优先打包速度。
+        OutputStream keepOpen = new FilterOutputStream(out) {
+            @Override
+            public void close() throws IOException {
+                flush();
+            }
+        };
+        try (ZipOutputStream zos = new ZipOutputStream(keepOpen);
              Stream<Path> walk = Files.walk(world)) {
+            zos.setLevel(Deflater.BEST_SPEED);
             Path root = world.getFileName();
             walk.filter(Files::isRegularFile).forEach(p -> {
                 try {

@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -57,13 +58,27 @@ public class McBedrockAdminController {
 
     @GetMapping("/world/download")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
-    public ResponseEntity<Resource> download(@RequestParam String folder) {
-        Resource resource = mcBedrockService.downloadWorld(folder);
+    public ResponseEntity<StreamingResponseBody> download(@RequestParam String folder) {
+        mcBedrockService.ensureWorldDownloadable(folder);
         String filename = URLEncoder.encode(folder + ".mcworld.zip", StandardCharsets.UTF_8)
                 .replace("+", "%20");
+        StreamingResponseBody body = out -> mcBedrockService.writeWorldZip(folder, out);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + filename)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(body);
+    }
+
+    @GetMapping("/backup/download")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public ResponseEntity<Resource> downloadBackup(@RequestParam String filename) {
+        Resource resource = mcBedrockService.downloadBackup(filename);
+        String encoded = URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encoded)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(resource);
     }
 

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -179,9 +180,23 @@ class McBedrockServiceImplTest {
     }
 
     @Test
-    void downloadCurrentWorld() {
-        assertTrue(service.downloadWorld("TestWorld").exists());
+    void downloadCurrentWorld() throws Exception {
+        service.ensureWorldDownloadable("TestWorld");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        service.writeWorldZip("TestWorld", out);
+        assertTrue(out.size() > 0);
         assertThrows(BusinessException.class, () -> service.worldIcon("TestWorld", true));
+    }
+
+    @Test
+    void downloadBackupServesExistingArchive() throws Exception {
+        Path backups = home.resolve("backups");
+        Files.createDirectories(backups);
+        Path file = backups.resolve("worlds-20261016-044801.zip");
+        Files.writeString(file, "payload", StandardCharsets.UTF_8);
+        assertTrue(service.downloadBackup("worlds-20261016-044801.zip").exists());
+        assertEquals(file.toRealPath(), service.downloadBackup("worlds-20261016-044801.zip").getFile().toPath().toRealPath());
+        assertThrows(BusinessException.class, () -> service.downloadBackup("../secrets.zip"));
     }
 
     @Test
