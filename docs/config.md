@@ -143,6 +143,7 @@ docker compose -f compose.yaml up -d mysql redis nginx postgres-rag
 - 在服务器 `.env` 中设置 `CERTBOT_EMAIL`（到期提醒；不设则无邮箱注册）；
 - 证书写在服务器 `certbot/`（已 gitignore），不要提交仓库；
 - `www.davidcwq.online` 若未解析到本机，可设 `CERTBOT_DOMAINS=davidcwq.online`；
+- 生产 Nginx 把 `www.davidcwq.online` 转到 `https://davidcwq.online`。接口的跨域白名单默认只有主站这一个来源，停在 `www` 上时登录和列表会 403。
 - 调试申请可设 `CERTBOT_STAGING=1`，避免打满正式额度。
 
 网站上的基岩服台账（`/admin/mc`、`/mc`）不把 Minecraft 进程并进本仓库 Compose。生产若要启用，在服务器 `.env` 写：
