@@ -89,8 +89,8 @@
 ### 克隆项目
 
 ```bash
-git clone https://github.com/DavidCWQ/project_ai-coding-station.git
-cd project_ai-coding-station
+git clone https://github.com/DavidCWQ/ai-coding-station.git
+cd ai-coding-station
 ```
 
 ### 启动后端（API / 模型接入）
