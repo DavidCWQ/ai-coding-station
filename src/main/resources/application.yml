@@ -153,6 +153,9 @@ app:
     # 设为 false 以拒绝新用户注册，仅允许库内已有账号登录（账号需事先插入或由开启注册的环境创建）
     # 设为 true  以开启新用户注册。
     registration-enabled: true
+    # 用户头像落在本机。外链会下载后改成本站地址，更新时替换同一用户的旧文件。
+    avatar-dir: ${user.dir}/tmp/avatars
+    avatar-migrate-on-startup: true
   deploy:
     output-dir: ${ai.code.output-dir}
     deploy-dir: ${user.dir}/tmp/code_deploy

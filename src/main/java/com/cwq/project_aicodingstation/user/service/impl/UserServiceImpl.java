@@ -19,6 +19,7 @@ import com.cwq.project_aicodingstation.user.security.ClientIpResolver;
 import com.cwq.project_aicodingstation.user.security.EmailAddresses;
 import com.cwq.project_aicodingstation.user.security.PasswordResetMailer;
 import com.cwq.project_aicodingstation.user.security.PasswordResetTokenStore;
+import com.cwq.project_aicodingstation.user.avatar.UserAvatarService;
 import com.cwq.project_aicodingstation.user.service.SysUserService;
 import com.cwq.project_aicodingstation.user.service.UserService;
 import com.cwq.project_aicodingstation.user.vo.UserLoginVO;
@@ -51,6 +52,9 @@ public class UserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
 
     @Resource
     private SysUserService sysUserService;
+
+    @Resource
+    private UserAvatarService userAvatarService;
 
     @Resource
     private AuthThrottle authThrottle;
@@ -112,7 +116,7 @@ public class UserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
         // 2. 修改资料（昵称，头像，简介）
         current.setUserName(request.getUserName().trim());
         if (request.getUserAvatar() != null) {
-            current.setUserAvatar(request.getUserAvatar());
+            current.setUserAvatar(userAvatarService.resolve(current.getId(), request.getUserAvatar()));
         }
         if (request.getUserProfile() != null) {
             current.setUserProfile(request.getUserProfile());

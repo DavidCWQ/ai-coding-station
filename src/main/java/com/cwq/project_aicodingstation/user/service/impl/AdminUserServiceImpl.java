@@ -10,6 +10,7 @@ import com.cwq.project_aicodingstation.user.dto.UserQueryRequest;
 import com.cwq.project_aicodingstation.user.dto.UserUpdateRequest;
 import com.cwq.project_aicodingstation.user.entity.SysUser;
 import com.cwq.project_aicodingstation.user.mapper.SysUserMapper;
+import com.cwq.project_aicodingstation.user.avatar.UserAvatarService;
 import com.cwq.project_aicodingstation.user.service.AdminUserService;
 import com.cwq.project_aicodingstation.user.service.SysUserService;
 import com.cwq.project_aicodingstation.user.vo.UserVO;
@@ -25,6 +26,9 @@ public class AdminUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> im
 
     @Resource
     private SysUserService sysUserService;
+
+    @Resource
+    private UserAvatarService userAvatarService;
 
     @Override
     public Long save(UserAddRequest request) {
@@ -44,6 +48,11 @@ public class AdminUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> im
         BusinessAssert.requireTrue(sysUserService.save(user),
                 ErrorCode.SYSTEM_ERROR, "管理员保存用户失败"
         );
+        if (user.getUserAvatar() != null) {
+            user.setUserAvatar(userAvatarService.resolve(user.getId(), user.getUserAvatar()));
+            BusinessAssert.requireTrue(sysUserService.updateById(user),
+                    ErrorCode.SYSTEM_ERROR, "管理员保存用户头像失败");
+        }
         return user.getId();
     }
 
@@ -77,6 +86,9 @@ public class AdminUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> im
         // 2. 复制信息
         SysUser user = new SysUser();
         BeanUtil.copyProperties(request, user);
+        if (request.getUserAvatar() != null) {
+            user.setUserAvatar(userAvatarService.resolve(request.getId(), request.getUserAvatar()));
+        }
 
         // 3. 返回校验
         BusinessAssert.requireTrue(sysUserService.updateById(user),
