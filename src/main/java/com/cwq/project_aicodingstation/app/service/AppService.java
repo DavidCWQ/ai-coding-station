@@ -167,6 +167,8 @@ public interface AppService extends IService<App> {
      */
     Flux<StreamChunk> chatToGenCode(Long appId, Long sessionId, String message, UserLoginVO userVO);
 
+    Flux<StreamChunk> chatToGenCode(Long appId, Long sessionId, String message, UserLoginVO userVO, boolean reasoning);
+
     /**
      * 部署应用
      *

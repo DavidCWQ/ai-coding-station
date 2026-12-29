@@ -36,7 +36,8 @@ export interface VisualEditorCommandMessage {
 
 export function getUrlOrigin(url: string): string | null {
   try {
-    return new URL(url, typeof window !== 'undefined' ? window.location.href : undefined).origin
+    const parsed = new URL(url, typeof window !== 'undefined' ? window.location.href : undefined)
+    return ['https:', 'http:'].includes(parsed.protocol) ? parsed.origin : null
   } catch {
     return null
   }
@@ -113,7 +114,7 @@ export function isTrustedVisualEditorMessage(
   iframe: HTMLIFrameElement | null,
   allowedOrigin: string | null,
 ): boolean {
-  if (!iframe || !allowedOrigin) return false
+  if (!iframe?.contentWindow || !allowedOrigin || allowedOrigin === 'null') return false
   if (ev.source !== iframe.contentWindow) return false
   if (typeof ev.origin !== 'string' || ev.origin !== allowedOrigin) return false
   return true

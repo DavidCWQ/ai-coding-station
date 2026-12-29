@@ -1,9 +1,10 @@
 package com.cwq.project_aicodingstation.app.controller;
 
+import com.cwq.project_aicodingstation.app.workflow.SiteAccess;
+import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,12 +25,15 @@ public class StaticResourceController {
     @Value("${ai.code.output-dir}")
     private String previewRootDir;
 
+    @Resource
+    private SiteAccess siteAccess;
+
     /**
      * 提供静态资源访问，支持目录重定向与默认 index.html。
      * 访问格式: /api/static/{codeGenType}_{appId}[/{fileName}]
      */
     @GetMapping("/{codeDir:[a-zA-Z0-9_-]+}/**")
-    public ResponseEntity<Resource> serveStaticResource(@PathVariable String codeDir,
+    public ResponseEntity<org.springframework.core.io.Resource> serveStaticResource(@PathVariable String codeDir,
                                                         HttpServletRequest request) {
         try {
             // 1. 获取资源路径
@@ -52,8 +56,12 @@ public class StaticResourceController {
             Path target = root.resolve(relative).normalize();
 
             // 3. 安全检查（防止路径穿越）
-            if (!target.startsWith(root)) {
+            if (!target.startsWith(root.resolve(codeDir))) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+            if (codeDir.matches("(html|multi_file)_[0-9]+")
+                    && siteAccess.managed(Long.parseLong(codeDir.substring(codeDir.lastIndexOf('_') + 1)))) {
+                return ResponseEntity.notFound().build();
             }
 
             // 4. 检查文件是否存在
@@ -63,7 +71,7 @@ public class StaticResourceController {
             }
 
             // 5. 返回文件资源
-            Resource resource = new FileSystemResource(file);
+            var resource = new FileSystemResource(file);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_TYPE, getContentTypeWithCharset(file.getName()))
                     .body(resource);
@@ -78,6 +86,8 @@ public class StaticResourceController {
         if (lower.endsWith(".css")) return "text/css; charset=UTF-8";
         if (lower.endsWith(".js")) return "application/javascript; charset=UTF-8";
         if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".gif")) return "image/gif";
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
         if (lower.endsWith(".svg")) return "image/svg+xml";
         if (lower.endsWith(".json")) return "application/json; charset=UTF-8";

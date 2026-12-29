@@ -15,7 +15,7 @@
 [![Node](https://img.shields.io/badge/Node.js-20%2B-informational.svg)](#安装与启动)
 [![Vue](https://img.shields.io/badge/Vue-3.x-4FC08D.svg)](#架构与技术栈)
 
-**文档入口**：[详细文档](./docs/README.md) · [配置说明](./docs/config.md) · [开发笔记](./docs/dev-notes.md) · [基岩服管理台复盘](./docs/mc-bedrock-retrospective.md) · [RakNet 协议](https://wiki.bedrock.dev/servers/raknet)
+**文档入口**：[详细文档](./docs/README.md) · [配置说明](./docs/config.md) · [建站工作流](./docs/site-workflow.md) · [开发笔记](./docs/dev-notes.md) · [基岩服管理台复盘](./docs/mc-bedrock-retrospective.md) · [RakNet 协议](https://wiki.bedrock.dev/servers/raknet)
 
 </div>
 
@@ -36,13 +36,19 @@
 ## 核心特性
 
 - **对话生成与修改页面**  
-  用自然语言描述想法，生成页面结构与内容；之后可以继续对话进行分块修改、补充说明、重写文案等，形成持续迭代的工作流。
+  用自然语言描述想法，生成可部署的静态网站；之后可以继续对话修改，并按版本预览、回退和发布。单页仍是一次生成。多文件新建可以由主 agent 先定方案，再让 HTML、CSS 和 JavaScript 分工完成。
+
+- **按需查阅资料与配图**  
+  需要可核对的公开事实时，可以联网搜索并在页面和执行过程里写明来源。图片优先使用本站已有素材和用户上传，其次是 Pixabay；取不到时回退到内置插画。图库照片会下载到本站，并保留作者与来源。
+
+- **执行过程**  
+  生成过程中可以查看分工、搜索词、搜索结果、素材来源、校验结果和耗时。只有应用所有者能打开这份记录。
 
 - **图片素材上传与资产管理**  
   支持上传图片等静态资源，用于页面展示或说明，方便搭建具有视觉完整度的落地页与应用页面。
 
-- **一键部署与分享**  
-  在平台内完成生成与修改后，可以一键部署为可访问的网址，方便对外分享、演示或收集反馈。
+- **确认后发布与分享**  
+  生成结果先进入版本预览。发布前会核对目标版本，确认后才变成可访问的网址，方便对外分享、演示或收集反馈。
 
 - **智能体对话页面（独立能力）**  
   平台提供独立的智能体对话页面，可用于自动答疑、FAQ、基础售前引导等场景，为后续「AI 建站 + 客服」一体化打基础。
@@ -83,8 +89,8 @@
 ### 克隆项目
 
 ```bash
-git clone https://github.com/DavidCWQ/project_ai-coding-station.git
-cd project_ai-coding-station
+git clone https://github.com/DavidCWQ/ai-coding-station.git
+cd ai-coding-station
 ```
 
 ### 启动后端（API / 模型接入）
@@ -102,6 +108,8 @@ mvn spring-boot:run
 - 基础路径：`http://localhost:8142/api`
 
 > 确保本地 MySQL、Redis、PostgreSQL(pgvector) 与 `application*.yml` 中配置一致；也可以使用仓库自带的 `compose.yaml` 启动依赖服务，详见 `docs/README.md`。
+>
+> 新的建站流程还需要先执行 `sql/010_site_workflow.sql`、`sql/011_site_release.sql`、`sql/012_site_run_trace.sql`，并启动站点预览和浏览器检查。步骤见 [`docs/site-workflow.md`](./docs/site-workflow.md)。Pixabay 密钥只放在本地 `application-local.yml` 或服务器 `.env`，不要写进仓库。
 
 ### 启动前端（Web 控制台）
 

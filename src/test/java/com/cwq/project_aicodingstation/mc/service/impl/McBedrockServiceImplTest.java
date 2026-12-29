@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -91,6 +92,20 @@ class McBedrockServiceImplTest {
     }
 
     @Test
+    void backupWhileRunningQueuesHotCopyWithoutCloningYet() throws Exception {
+        Path runtime = home.resolve("ops").resolve("runtime.json");
+        Files.createDirectories(runtime.getParent());
+        Files.writeString(runtime, "{\"running\":true,\"phase\":\"RUNNING\",\"joinHint\":\"x\"}\n",
+                StandardCharsets.UTF_8);
+        var result = service.backupNow();
+        assertEquals("QUEUED", result.getStatus());
+        assertEquals("BACKUP", result.getAction());
+        assertEquals(1, service.adminConsole().getWorlds().size());
+        assertTrue(service.adminConsole().getBackups().isEmpty());
+        assertEquals("BACKING_UP", service.adminConsole().getRunPhase());
+    }
+
+    @Test
     void backupCreatesWorldCardAndZipThenDeleteWorks() {
         service.backupNow();
         McConsoleVO after = service.adminConsole();
@@ -165,9 +180,23 @@ class McBedrockServiceImplTest {
     }
 
     @Test
-    void downloadCurrentWorld() {
-        assertTrue(service.downloadWorld("TestWorld").exists());
+    void downloadCurrentWorld() throws Exception {
+        service.ensureWorldDownloadable("TestWorld");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        service.writeWorldZip("TestWorld", out);
+        assertTrue(out.size() > 0);
         assertThrows(BusinessException.class, () -> service.worldIcon("TestWorld", true));
+    }
+
+    @Test
+    void downloadBackupServesExistingArchive() throws Exception {
+        Path backups = home.resolve("backups");
+        Files.createDirectories(backups);
+        Path file = backups.resolve("worlds-20261016-044801.zip");
+        Files.writeString(file, "payload", StandardCharsets.UTF_8);
+        assertTrue(service.downloadBackup("worlds-20261016-044801.zip").exists());
+        assertEquals(file.toRealPath(), service.downloadBackup("worlds-20261016-044801.zip").getFile().toPath().toRealPath());
+        assertThrows(BusinessException.class, () -> service.downloadBackup("../secrets.zip"));
     }
 
     @Test
@@ -265,7 +294,9 @@ class McBedrockServiceImplTest {
                 [{"xuid":"2535453759799999","name":"AlexOnServer","online":true}]
                 """, StandardCharsets.UTF_8);
         assertTrue(service.adminConsole().getPlayers().stream()
-                .anyMatch(p -> "AlexOnServer".equals(p.getName()) && "2535453759799999".equals(p.getXuid())));
+                .anyMatch(p -> "AlexOnServer".equals(p.getName())
+                        && "2535453759799999".equals(p.getXuid())
+                        && "visitor".equals(p.getPermission())));
         assertEquals(0, service.adminConsole().getOnlineCount());
 
         Files.writeString(home.resolve("ops").resolve("runtime.json"), """

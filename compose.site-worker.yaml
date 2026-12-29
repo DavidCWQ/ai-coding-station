@@ -1,0 +1,22 @@
+services:
+  site-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.site-worker
+    init: true
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./scripts/site-worker-seccomp.json
+    cpus: 1.0
+    mem_limit: 768m
+    shm_size: 192m
+    pids_limit: 160
+    tmpfs:
+      - /tmp:size=160m,mode=1777
+    volumes:
+      - ./tmp/site_worker:/jobs

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import {
@@ -14,10 +14,12 @@ import {
 
 import BackButton from '@/components/common/backButton.vue'
 import ChatInput from '@/components/chat/ChatInput.vue'
+import { useReasoningPreference } from '@/features/chat/reasoningPreference'
 import ChatJump from '@/components/chat/ChatJump.vue'
 import ChatMessage, { type ChatAction } from '@/components/chat/ChatMessage.vue'
 import LineIcon from '@/components/icons/LineIcon.vue'
 import IframePreview from '@/components/app-editor/IframePreview.vue'
+import RunTraceDrawer from '@/components/app-editor/RunTraceDrawer.vue'
 import SelectedElementDetail from '@/components/app-editor/SelectedElementDetail.vue'
 import AppDetail from '@/components/app/AppDetail.vue'
 import DeleteConfirm from '@/components/app/DeleteConfirm.vue'
@@ -31,10 +33,15 @@ import { continueCodeVersion, listCodeVersions, pinCodeVersion } from '@/api/cod
 import { addMessage, createSession, exportHistory, listHistory, listSessions, rewriteHistory } from '@/api/chatController'
 import { voteMessage } from '@/api/feedbackController'
 import { streamChatGenCode } from '@/hooks/useSSEChat'
+import {
+  workflowInfo, prepareDeploy, confirmDeploy,
+  type WorkflowInfo, type PreparedDeploy, type SiteTask,
+} from '@/api/siteWorkflow'
+import { stageLabel, useSiteRun } from '@/features/app-editor/useSiteRun'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { apiLongId, idFromData } from '@/utils/id'
 import { getErrorMessage } from '@/utils/error'
-import { getVersionPreviewIndexUrl, replyUpdatesPreview, waitForStaticPreviewReady } from '@/features/app-editor/utils/appPreview'
+import { appendCommittedVersion, getVersionPreviewIndexUrl, replyUpdatesPreview, waitForStaticPreviewReady } from '@/features/app-editor/utils/appPreview'
 import {
   parseFilenameFromContentDisposition,
   sanitizeDownloadFilename,
@@ -60,17 +67,30 @@ const router = vm?.proxy?.$router as any
 const route = computed(() => vm?.proxy?.$route as any)
 const loginUserStore = useLoginUserStore()
 
-const appId = computed(() => String(route.value?.params?.appId ?? ''))
+// BlankLayout 按 appId 挂载；旧异步调用不能读取新路由的 ID。
+const appId = ref(String(route.value?.params?.appId ?? ''))
+const lifetime = new AbortController()
+const { signal } = lifetime
+const workflow = ref<WorkflowInfo>()
+const workflowError = ref('')
+const v2 = computed(() => workflow.value?.enabled === true)
+const readOnly = computed(() => v2.value && workflow.value?.readOnly)
+const prepared = ref<PreparedDeploy>()
+const confirmationLoaded = ref(false)
 
 const appVo = ref<API.AppVO | null>(null)
 const pageLoading = ref(true)
-const chatLoading = ref(false)
+const legacyLoading = ref(false)
 const inputText = ref('')
+const reasoningOn = useReasoningPreference()
 const messages = ref<ChatRow[]>([])
 const listEl = ref<HTMLElement | null>(null)
 const previewUrl = ref('')
 const previewFailed = ref(false)
-const versionIds = ref<string[]>([])
+const legacyIds = ref<string[]>([])
+const versionIds = computed(() => workflow.value?.enabled
+  ? workflow.value.versions.map(version => version.messageId)
+  : legacyIds.value)
 const versionIndex = ref(0)
 const deployLoading = ref(false)
 const downloadLoading = ref(false)
@@ -98,7 +118,6 @@ const sessionId = ref<string | null>(null)
 const historyCursor = ref<{ beforeMessageId?: string; beforeCreateTime?: string }>({})
 
 let abortCtl: AbortController | null = null
-let didInitial = false
 let cancelledByUser = false
 
 const isAdmin = computed(() => loginUserStore.loginUser?.userRole === 'admin')
@@ -109,14 +128,21 @@ const isOwner = computed(() => {
   return String(uid) === String(ownerId)
 })
 const canOperate = computed(() => isOwner.value || isAdmin.value)
-const canChat = computed(() => isOwner.value)
+const canChat = computed(() => isOwner.value && !!workflow.value && !readOnly.value && !signal.aborted)
 const canViewHistory = computed(() => {
   if (isOwner.value || isAdmin.value) return true
   const p = Number(appVo.value?.priority ?? 0)
   return Number.isFinite(p) && p >= 99
 })
-const showPreviewPanel = computed(() => historyInited.value && messages.value.length >= 2)
+const showPreviewPanel = computed(() => historyInited.value &&
+  (v2.value ? !!versionIds.value.length : messages.value.length >= 2))
 const currentVersionId = computed(() => versionIds.value[versionIndex.value] ?? '')
+const versionLabel = (id?: string) => {
+  const index = id ? versionIds.value.indexOf(id) : -1
+  return index < 0 ? '' : `V${index + 1}`
+}
+const currentBase = computed(() => versionLabel(workflow.value?.versions?.[versionIndex.value]?.baseMessageId))
+const publishedVersion = computed(() => versionLabel(workflow.value?.publishedMessageId))
 const canPrevVersion = computed(() => !chatLoading.value && versionIndex.value > 0)
 const canNextVersion = computed(() => !chatLoading.value && versionIndex.value < versionIds.value.length - 1)
 const prevVersionTip = computed(() => (
@@ -139,6 +165,17 @@ const formattedCreateTime = computed(() => {
 })
 
 const { showJump, onListScroll, onUserWheel, onTouchStart, onTouchMove, scrollIfPinned, pinAndScroll } = useStickToBottom(listEl)
+const site = reactive(useSiteRun(appId.value, signal, () => void scrollIfPinned()))
+const chatLoading = computed(() => legacyLoading.value || site.busy)
+/** task 跟随当前或刚结束的任务，version 查看所选版本 */
+const traceTarget = ref<'task' | 'version'>('version')
+const traceOpen = ref(false)
+const openTrace = (target: 'task' | 'version') => {
+  traceTarget.value = target
+  traceOpen.value = true
+}
+const canDeploy = computed(() => !!workflow.value && !chatLoading.value && !deployLoading.value &&
+  !prepared.value && (!v2.value || (canChat.value && !!currentVersionId.value)))
 
 const withCacheBust = (url: string): string => {
   if (!url) return url
@@ -150,6 +187,11 @@ const showCurrentVersion = () => {
   const app = appVo.value
   const id = currentVersionId.value
   if (!app || !id) return false
+  if (v2.value) {
+    previewUrl.value = workflow.value?.versions[versionIndex.value]?.previewUrl || ''
+    previewFailed.value = !previewUrl.value
+    return !previewFailed.value
+  }
   previewUrl.value = withCacheBust(
     getVersionPreviewIndexUrl(app.codeGenType || 'html', idFromData(app.id), id),
   )
@@ -158,14 +200,14 @@ const showCurrentVersion = () => {
 }
 
 const refreshVersions = async () => {
-  if (!sessionId.value || !appVo.value) return false
+  if (!sessionId.value || !appVo.value || workflow.value?.enabled !== false) return false
   try {
     const res = await listCodeVersions({
       appId: apiLongId(appId.value),
       sessionId: apiLongId(sessionId.value),
     })
     const ids = (res.data?.data ?? []).map((id) => String(id)).filter((id) => /^\d+$/.test(id))
-    versionIds.value = ids
+    legacyIds.value = ids
     versionIndex.value = Math.max(0, ids.length - 1)
     if (ids.length === 0) {
       previewUrl.value = ''
@@ -179,13 +221,15 @@ const refreshVersions = async () => {
 
 const stepVersion = (delta: number) => {
   const next = versionIndex.value + delta
-  if (chatLoading.value || next < 0 || next >= versionIds.value.length) return
+  if (chatLoading.value || deployLoading.value || prepared.value || next < 0 || next >= versionIds.value.length) return
   versionIndex.value = next
   selectedElement.value = null
+  clearUploadedImage()
   showCurrentVersion()
 }
 
 const tryRestorePreview = async (silent = true) => {
+  if (workflow.value?.enabled !== false || signal.aborted) return
   const app = appVo.value
   if (!app || !showPreviewPanel.value) {
     previewUrl.value = ''
@@ -200,6 +244,7 @@ const tryRestorePreview = async (silent = true) => {
     previewUrl.value = ''
     const cg = app.codeGenType || 'html'
     const ready = await waitForStaticPreviewReady(cg, idFromData(app.id), {
+      signal,
       maxAttempts: silent ? 4 : 30,
       intervalMs: silent ? 300 : 600,
     })
@@ -271,7 +316,7 @@ const ensureSession = async () => {
     sessionId.value = String(first.id)
     return
   }
-  if (!canChat.value) {
+  if (!isOwner.value || signal.aborted) {
     sessionId.value = null
     return
   }
@@ -297,7 +342,7 @@ const loadHistory = async (mode: 'initial' | 'more') => {
 
   try {
     await ensureSession()
-    if (!sessionId.value) return
+    if (!sessionId.value || signal.aborted) return
 
     const body: API.ChatHistoryQueryRequest = {
       appId: apiLongId(appId.value),
@@ -331,8 +376,9 @@ const loadHistory = async (mode: 'initial' | 'more') => {
 
     // 是否还有更多：返回条数 == pageSize 则认为可能还有
     hasMoreHistory.value = Array.isArray(list) && list.length >= 10
+    return true
   } catch (e) {
-    message.error(getErrorMessage(e, '加载历史消息失败'))
+    if (!signal.aborted) message.error(getErrorMessage(e, '加载历史消息失败'))
   } finally {
     historyLoading.value = false
     historyInited.value = true
@@ -378,10 +424,11 @@ const dropEmptyAssistant = (index: number) => {
 }
 
 const runStream = async (text: string) => {
+  if (signal.aborted || workflow.value?.enabled !== false) return
   abortCtl?.abort()
   abortCtl = new AbortController()
   cancelledByUser = false
-  chatLoading.value = true
+  legacyLoading.value = true
   const assistantKey = `local-ai-${Date.now()}-${Math.random().toString(16).slice(2)}`
   appendAssistantStreaming(assistantKey)
   await pinAndScroll()
@@ -402,8 +449,9 @@ const runStream = async (text: string) => {
         }
         void scrollIfPinned()
       },
-      { signal: abortCtl.signal },
+      { signal: abortCtl.signal, reasoning: reasoningOn.value },
     )
+    if (signal.aborted) return
     finishAssistant()
 
     // 持久化 AI 消息（忽略空内容）
@@ -434,6 +482,7 @@ const runStream = async (text: string) => {
       const ready = await waitForStaticPreviewReady(cg, idFromData(app.id), {
         signal: abortCtl.signal,
       })
+      if (signal.aborted) return
       if (ready.ok && savedId && sessionId.value && canChat.value) {
         try {
           await pinCodeVersion({
@@ -442,7 +491,7 @@ const runStream = async (text: string) => {
             messageId: apiLongId(savedId),
           })
           if (!versionIds.value.includes(savedId)) {
-            versionIds.value = [...versionIds.value, savedId]
+            legacyIds.value = [...versionIds.value, savedId]
           }
           versionIndex.value = versionIds.value.length - 1
           showCurrentVersion()
@@ -470,9 +519,57 @@ const runStream = async (text: string) => {
     message.error(getErrorMessage(e))
     finishAssistant()
   } finally {
-    chatLoading.value = false
+    legacyLoading.value = false
     abortCtl = null
     await scrollIfPinned()
+  }
+}
+
+const runSite = async (task?: SiteTask, initial = false) => {
+  const sid = sessionId.value
+  if (!v2.value || !sid || signal.aborted || site.syncing || (task && (!canChat.value || site.busy))) return
+  if (task) {
+    visualEditMode.value = false
+    selectedElement.value = null
+    clearUploadedImage()
+  }
+  const running = site.execute(sid, task, initial)
+  void pinAndScroll()
+  const outcome = await running
+  if (!outcome || signal.aborted) return
+  const { result, submitted } = outcome
+  if (result.status !== 'SUCCEEDED') {
+    if (!submitted && !messages.value.length) inputText.value = appVo.value?.initPrompt ?? ''
+    return
+  }
+  // 只有服务端确认提交的消息才进入时间线。刷新恢复时从历史补回用户原文。
+  if (submitted && result.userMessageId && result.messageId && result.content != null) {
+    const rows: ChatRow[] = [
+      { key: result.userMessageId, id: result.userMessageId, role: 'user', content: submitted.message },
+      { key: result.messageId, id: result.messageId, role: 'assistant', content: result.content, reasoning: site.draft.reasoning },
+    ]
+    messages.value.push(...rows.filter(row => !messages.value.some(item => item.id === row.id)))
+  } else if (!result.messageId || !messages.value.some(row => row.id === result.messageId)) {
+    await loadHistory('initial')
+    if (signal.aborted) return
+  }
+  const info = workflow.value
+  if (!info?.enabled) return
+  const createdIndex = appendCommittedVersion(info.versions, result)
+  if (createdIndex >= 0) {
+    versionIndex.value = createdIndex
+    showCurrentVersion()
+  }
+  void scrollIfPinned()
+  if (result.publishRequested && canChat.value) {
+    const target = versionIds.value.indexOf(result.deployMessageId ?? '')
+    if (target < 0) {
+      message.warning('未找到指定发布版本，请选择版本后再部署')
+      return
+    }
+    versionIndex.value = target
+    showCurrentVersion()
+    await onDeploy()
   }
 }
 
@@ -482,8 +579,18 @@ const sendUser = async (text: string) => {
     return
   }
   const t = text.trim()
-  if (!t || chatLoading.value) return
+  if (!t || chatLoading.value || deployLoading.value || prepared.value) return
+  if (v2.value) {
+    inputText.value = ''
+    await runSite({
+      message: t, baseMessageId: currentVersionId.value || undefined,
+      selectedElement: visualEditMode.value ? selectedElement.value ?? undefined : undefined,
+      reasoning: reasoningOn.value,
+    })
+    return
+  }
   await ensureSession()
+  if (signal.aborted) return
 
   const cursor = currentVersionId.value
   const tip = versionIds.value[versionIds.value.length - 1]
@@ -508,7 +615,7 @@ const sendUser = async (text: string) => {
     }
     const cut = versionIds.value.indexOf(cursor)
     if (cut >= 0) {
-      versionIds.value = versionIds.value.slice(0, cut + 1)
+      legacyIds.value = versionIds.value.slice(0, cut + 1)
       versionIndex.value = cut
     }
   }
@@ -554,6 +661,12 @@ const sendUser = async (text: string) => {
 }
 
 const cancelStream = () => {
+  if (v2.value) {
+    void site.cancel().then(() => {
+      if (site.busy && !site.syncing) void runSite()
+    })
+    return
+  }
   if (!chatLoading.value || !abortCtl) return
   cancelledByUser = true
   abortCtl.abort()
@@ -587,7 +700,7 @@ const watchGeneratedName = () => {
   let tries = 0
   nameWatchTimer = setInterval(() => {
     tries += 1
-    if (tries > 12) {
+    if (tries > 20) {
       stopNameWatch()
       return
     }
@@ -596,11 +709,21 @@ const watchGeneratedName = () => {
 }
 
 const maybeRunInitial = async () => {
-  if (didInitial || !appVo.value || !canChat.value) return
+  if (signal.aborted || !appVo.value || !canChat.value || !sessionId.value) return
   if (messages.value.length > 0) return
   const init = appVo.value.initPrompt?.trim()
   if (!init) return
-  didInitial = true
+  if (v2.value) {
+    if (versionIds.value.length) return
+    if (site.initialAttempted(sessionId.value)) {
+      inputText.value = init
+      site.error = '上次首次生成未完成，可调整需求后手动发送。'
+      return
+    }
+    watchGeneratedName()
+    await runSite({ message: init, reasoning: reasoningOn.value }, true)
+    return
+  }
   watchGeneratedName()
   await ensureSession()
   const userKey = `local-user-${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -631,29 +754,59 @@ const maybeRunInitial = async () => {
   await runStream(init)
 }
 
+const showDeployed = (url: string) => {
+  if (signal.aborted) return
+  message.success('部署成功')
+  deploySuccessUrl.value = url
+  deploySuccessOpen.value = true
+  if (appVo.value) appVo.value.deployUrl = url
+}
+
 const onDeploy = async () => {
+  if (!canDeploy.value || signal.aborted) return
   try {
     deployLoading.value = true
+    if (v2.value) {
+      const target = await prepareDeploy(appId.value, currentVersionId.value, signal)
+      if (signal.aborted || target.messageId !== currentVersionId.value) return
+      confirmationLoaded.value = false
+      prepared.value = target
+      return
+    }
     const res = await deployApp({
       appId: apiLongId(appId.value),
       messageId: currentVersionId.value ? apiLongId(currentVersionId.value) : undefined,
     })
     const url = res.data?.data
-    if (url) {
-      message.success('部署成功')
-      deploySuccessUrl.value = url
-      deploySuccessOpen.value = true
-      if (appVo.value) appVo.value.deployUrl = url
-    }
+    if (url) showDeployed(url)
   } catch (e) {
-    message.error(getErrorMessage(e))
+    if (!signal.aborted) message.error(getErrorMessage(e))
   } finally {
     deployLoading.value = false
   }
 }
 
+const onConfirmDeploy = async () => {
+  const target = prepared.value
+  if (!target || !v2.value || !canChat.value || signal.aborted || !confirmationLoaded.value ||
+    target.messageId !== currentVersionId.value || deployLoading.value) return
+  deployLoading.value = true
+  try {
+    const url = await confirmDeploy(appId.value, target, signal)
+    if (signal.aborted || !workflow.value) return
+    workflow.value.publishedMessageId = target.messageId
+    workflow.value.deployUrl = url
+    showDeployed(url)
+  } catch (e) {
+    if (!signal.aborted) message.error(getErrorMessage(e, '发布失败，请重新确认'))
+  } finally {
+    prepared.value = undefined
+    deployLoading.value = false
+  }
+}
+
 const onDownloadCode = async () => {
-  if (!appId.value) return
+  if (!appId.value || !workflow.value || (v2.value && !currentVersionId.value)) return
   try {
     downloadLoading.value = true
     const res = await downloadAppCode(
@@ -706,7 +859,7 @@ const openPreviewInNewWindow = () => {
 }
 
 const deployUrl = computed(() => (appVo.value?.deployUrl || '').trim())
-const showShare = computed(() => !!deployUrl.value || isOwner.value)
+const showShare = computed(() => !!deployUrl.value || (canChat.value && (!v2.value || !!currentVersionId.value)))
 const shareBlurb = computed(() => {
   const name = appVo.value?.appName?.trim() || '未命名作品'
   return `我在 AI 编程站做了一个页面：${name} ${deployUrl.value}`
@@ -717,7 +870,7 @@ const onShareApp = () => {
     shareOpen.value = true
     return
   }
-  if (isOwner.value) deployHintOpen.value = true
+  if (canChat.value && canDeploy.value) deployHintOpen.value = true
 }
 
 const onDeployFromHint = async () => {
@@ -747,9 +900,14 @@ const rewriteFrom = async (userIndex: number, nextText: string) => {
     message.warning('这条消息还没保存完成，请稍后再试')
     return
   }
-  if (chatLoading.value) return
+  if (chatLoading.value || !canChat.value || deployLoading.value || prepared.value) return
   const text = nextText.trim()
   if (!text) return
+  if (v2.value) {
+    // 由服务端从原用户消息解析原始基线，不能用当前预览覆盖它。
+    await runSite({ message: text, retryOf: user.id })
+    return
+  }
   try {
     await rewriteHistory({
       appId: apiLongId(appId.value),
@@ -901,6 +1059,7 @@ const onChooseImage = async (file: File) => {
 }
 
 const onReplaceImage = async () => {
+  if (!canChat.value || chatLoading.value || deployLoading.value || prepared.value) return
   if (!selectedElement.value || !selectedIsImage.value) {
     message.warning('请先选中预览中的图片元素')
     return
@@ -909,17 +1068,30 @@ const onReplaceImage = async () => {
     message.warning('请先上传图片附件')
     return
   }
+  const image = {
+    newImagePath: uploadedImagePath.value,
+    targetXpath: selectedElement.value.xpath,
+    targetTag: selectedElement.value.tag,
+    targetId: selectedElement.value.id,
+    targetClassList: selectedElement.value.classList,
+    targetTagPath: selectedElement.value.tagPath,
+  }
+  if (v2.value) {
+    if (!currentVersionId.value) return
+    await runSite({
+      message: '替换图片',
+      baseMessageId: currentVersionId.value,
+      selectedElement: selectedElement.value,
+      replaceImage: { ...image, appId: appId.value, messageId: currentVersionId.value },
+    })
+    return
+  }
   try {
     imageReplacing.value = true
     await replaceAppImage({
+      ...image,
       appId: apiLongId(appId.value),
       messageId: currentVersionId.value ? apiLongId(currentVersionId.value) : undefined,
-      newImagePath: uploadedImagePath.value,
-      targetXpath: selectedElement.value.xpath,
-      targetTag: selectedElement.value.tag,
-      targetId: selectedElement.value.id,
-      targetClassList: selectedElement.value.classList,
-      targetTagPath: selectedElement.value.tagPath,
     })
     message.success('图片替换成功')
     if (previewUrl.value) {
@@ -944,38 +1116,41 @@ const resetPageScroll = () => {
   document.body.scrollTop = 0
 }
 
-watch(appId, async () => {
-  stopNameWatch()
-  resetPageScroll()
-  didInitial = false
-  messages.value = []
-  previewUrl.value = ''
-  previewFailed.value = false
-  versionIds.value = []
-  versionIndex.value = 0
-  visualEditMode.value = false
-  mobilePane.value = 'chat'
-  selectedElement.value = null
-  clearUploadedImage()
-  historyInited.value = false
-  hasMoreHistory.value = false
-  historyCursor.value = {}
-  sessionId.value = null
-  await loadApp()
-  await loadHistory('initial')
-  await maybeRunInitial()
-  await tryRestorePreview(true)
-})
+const initializeWorkflow = async () => {
+  workflowError.value = ''
+  const loaded = await loadHistory('initial')
+  if (signal.aborted || !sessionId.value || !loaded) {
+    if (isOwner.value && !signal.aborted) workflowError.value = '会话加载失败，请重试'
+    return
+  }
+  try {
+    const info = await workflowInfo(appId.value, sessionId.value, signal)
+    if (signal.aborted) return
+    workflow.value = info
+    if (info.enabled) {
+      versionIndex.value = Math.max(0, info.versions.length - 1)
+      if (appVo.value && info.deployUrl) appVo.value.deployUrl = info.deployUrl
+      showCurrentVersion()
+      if (isOwner.value && site.pendingId(sessionId.value)) {
+        await runSite()
+        return
+      }
+    }
+    await maybeRunInitial()
+    if (!info.enabled) await tryRestorePreview()
+  } catch (e) {
+    if (!signal.aborted) workflowError.value = getErrorMessage(e, '工作流状态加载失败')
+  }
+}
 
 onMounted(async () => {
   resetPageScroll()
   await loadApp()
-  await loadHistory('initial')
-  await maybeRunInitial()
-  await tryRestorePreview(true)
+  if (appVo.value && !signal.aborted) await initializeWorkflow()
 })
 
 onBeforeUnmount(() => {
+  lifetime.abort()
   stopNameWatch()
   abortCtl?.abort()
 })
@@ -992,11 +1167,13 @@ onBeforeUnmount(() => {
             <template #icon><InfoCircleOutlined /></template>
             <span class="app-detail__tool-label">详情</span>
           </a-button>
-          <a-button class="app-detail__tool" aria-label="下载" :loading="downloadLoading" @click="onDownloadCode">
+          <a-button class="app-detail__tool" aria-label="下载" :loading="downloadLoading"
+            :disabled="!workflow || (v2 && !currentVersionId)" @click="onDownloadCode">
             <template #icon><CloudDownloadOutlined /></template>
             <span class="app-detail__tool-label">下载</span>
           </a-button>
-          <a-button class="app-detail__tool" type="primary" aria-label="部署" :loading="deployLoading" @click="onDeploy">
+          <a-button class="app-detail__tool" type="primary" aria-label="部署" :loading="deployLoading"
+            :disabled="!canDeploy" @click="onDeploy">
             <template #icon><CloudUploadOutlined /></template>
             <span class="app-detail__tool-label">部署</span>
           </a-button>
@@ -1038,7 +1215,7 @@ onBeforeUnmount(() => {
             >
               <div class="app-detail__more">
                 <a-button
-                  v-if="hasMoreHistory"
+                  v-if="hasMoreHistory && !chatLoading"
                   size="small"
                   :loading="historyLoading"
                   @click="loadHistory('more')"
@@ -1052,26 +1229,53 @@ onBeforeUnmount(() => {
                 :key="m.key"
                 :role="m.role"
                 :content="m.content"
+                :trust-html="workflow?.enabled === false"
                 :reasoning="m.reasoning"
                 :streaming="m.streaming"
                 :actions="actionsFor(m)"
                 :vote="m.vote"
                 :pending="chatLoading"
-                :drop-later="index < messages.length - 1"
+                :drop-later="!v2 && index < messages.length - 1"
                 @retry="onRetry(index)"
                 @edit="onEditMessage(index, $event)"
                 @vote="onVote(m, $event)"
                 @download="onExportMessage(m)"
               />
+              <template v-if="site.pendingTask">
+                <ChatMessage role="user" :content="site.pendingTask.message" :trust-html="false" />
+                <ChatMessage
+                  :key="site.attempt" role="assistant" :content="site.draft.content"
+                  :reasoning="site.draft.reasoning" streaming :trust-html="false"
+                />
+              </template>
               <a-empty
-                v-if="historyInited && messages.length === 0"
+                v-if="historyInited && !chatLoading && messages.length === 0"
                 class="app-detail__empty"
                 :description="canChat ? '暂无历史消息，快来发送第一条吧' : (canViewHistory ? '暂无历史消息' : '暂无可查看的历史消息')"
               />
             </div>
             <ChatJump :show="showJump" @jump="pinAndScroll" />
             </div>
-            <a-tooltip :title="canChat ? '' : '亲，无法在别人的作品下对话哦~'">
+            <div v-if="workflowError || readOnly || site.busy || site.error" class="app-detail__status" role="status">
+              <template v-if="workflowError">
+                <span>{{ workflowError }}</span>
+                <a-button size="small" @click="initializeWorkflow">重新加载</a-button>
+              </template>
+              <template v-else-if="readOnly">应用已迁移，目前仅可查看和下载版本。</template>
+              <template v-else>
+                <span v-if="site.busy && site.syncing">
+                  {{ site.cancelling ? '正在停止任务' : stageLabel(site.stage) }}
+                  <template v-if="site.pendingTask?.baseMessageId"> · 基于 {{ versionLabel(site.pendingTask.baseMessageId) }}</template>
+                  <template v-else-if="site.pendingTask?.retryOf"> · 沿用原请求基线</template>
+                </span>
+                <span v-if="site.attempt > 1">修复 {{ site.attempt - 1 }} 次</span>
+                <span v-if="site.error" class="app-detail__issue">{{ site.error }}</span>
+                <button v-if="site.traceId" type="button" class="app-detail__trace" @click="openTrace('task')">执行过程</button>
+                <a-button v-if="site.busy && !site.syncing" size="small" @click="runSite()">重新查询</a-button>
+                <a-button v-else-if="site.failedTask" size="small" @click="runSite(site.failedTask)">重试本次任务</a-button>
+              </template>
+            </div>
+            <a-tooltip :title="isOwner ? '' : '亲，无法在别人的作品下对话哦~'">
               <div>
                 <SelectedElementDetail
                   v-if="selectedElement && canChat"
@@ -1081,11 +1285,14 @@ onBeforeUnmount(() => {
                 <ChatInput
                   v-model="inputText"
                   :loading="chatLoading"
-                  :disabled="!canChat"
+                  :disabled="!canChat || deployLoading || !!prepared"
+                  :placeholder="readOnly ? '当前应用只读' : undefined"
                   :image-uploading="imageUploading"
                   :replace-loading="imageReplacing"
                   :can-replace-image="canReplaceImage"
                   :selected-image-name="uploadedImageName"
+                  :reasoning="reasoningOn"
+                  @update:reasoning="reasoningOn = $event"
                   @submit="sendUser(inputText)"
                   @cancel="cancelStream"
                   @choose-image="onChooseImage"
@@ -1098,7 +1305,7 @@ onBeforeUnmount(() => {
           <div v-if="showPreviewPanel" class="app-detail__preview">
             <div class="app-detail__preview-title">
               <div class="app-detail__preview-lead">
-                <span>生成预览</span>
+                <span>{{ v2 ? `预览 ${versionLabel(currentVersionId)}` : '生成预览' }}</span>
                 <div class="app-detail__preview-versions">
                   <a-tooltip :title="prevVersionTip">
                     <button
@@ -1131,7 +1338,7 @@ onBeforeUnmount(() => {
                   type="button"
                   class="app-detail__preview-open"
                   :class="{ 'app-detail__preview-edit--exit': visualEditMode }"
-                  :disabled="!previewUrl"
+                  :disabled="!previewUrl || chatLoading || (v2 && !canChat)"
                   @click="toggleVisualEditMode"
                 >
                   <EditOutlined />
@@ -1147,10 +1354,18 @@ onBeforeUnmount(() => {
                 </button>
               </div>
             </div>
+            <div v-if="v2" class="app-detail__status">
+              <span v-if="currentBase">基于 {{ currentBase }}</span>
+              <span v-if="publishedVersion">线上版本：{{ publishedVersion }}</span>
+              <span v-else>{{ deployUrl ? '已发布' : '尚未发布' }}</span>
+              <span v-if="canChat && canNextVersion">继续修改会追加新版本，保留后续版本</span>
+              <button v-if="isOwner && currentVersionId" type="button" class="app-detail__trace" @click="openTrace('version')">执行过程</button>
+            </div>
             <IframePreview
               v-if="previewUrl"
               class="app-detail__iframe"
               :src="previewUrl"
+              :v2="v2"
               :visual-edit-active="visualEditMode"
               @select="selectedElement = $event"
               @inject-failed="onVisualInjectFailed"
@@ -1174,11 +1389,38 @@ onBeforeUnmount(() => {
       @edit="router.push(`/app/edit/${appId}`)"
       @delete="onDelete"
     />
+    <RunTraceDrawer
+      v-if="v2 && isOwner"
+      v-model:open="traceOpen"
+      :title="traceTarget === 'task' ? '本次任务的执行过程' : `${versionLabel(currentVersionId)} 的执行过程`"
+      :app-id="appId"
+      :message-id="traceTarget === 'version' ? currentVersionId : undefined"
+      :request-id="traceTarget === 'task' ? site.traceId : undefined"
+      :live="traceTarget === 'task' ? site.trace : undefined"
+      :running="traceTarget === 'task' && site.busy"
+      :stage="site.stage"
+    />
     <DeleteConfirm
       v-model:open="deleteConfirmOpen"
       :loading="deleteLoading"
       @confirm="confirmDelete"
     />
+    <a-modal
+      v-if="prepared" open :width="900" centered
+      :title="`确认发布 ${versionLabel(prepared.messageId)}？`"
+      ok-text="确认发布" cancel-text="取消"
+      :confirm-loading="deployLoading"
+      :ok-button-props="{ disabled: !confirmationLoaded }"
+      :cancel-button-props="{ disabled: deployLoading }"
+      :closable="!deployLoading" :mask-closable="false" :keyboard="!deployLoading"
+      @cancel="prepared = undefined" @ok="onConfirmDeploy"
+    >
+      <p>请核对下方版本。确认后将{{ deployUrl ? '替换线上内容' : '发布' }}至：{{ prepared.deployUrl }}</p>
+      <iframe
+        class="app-detail__confirmation" title="待发布版本预览" :src="prepared.previewUrl"
+        sandbox="allow-scripts allow-same-origin" @load="confirmationLoaded = true"
+      />
+    </a-modal>
     <SuccessfulDeploy v-model:open="deploySuccessOpen" :url="deploySuccessUrl" />
     <DeployHint v-model:open="deployHintOpen" :loading="deployLoading" @deploy="onDeployFromHint" />
     <ShareSheet
@@ -1244,6 +1486,40 @@ onBeforeUnmount(() => {
 
 .app-detail__tool-label {
   margin-inline-start: 6px;
+}
+
+.app-detail__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 16px;
+  background: #f0f6ff;
+  color: #245895;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.app-detail__trace {
+  margin-inline-start: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #1677ff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.app-detail__issue {
+  color: #ad4e00;
+  max-height: 84px;
+  overflow: auto;
+}
+
+.app-detail__confirmation {
+  width: 100%;
+  height: 54vh;
+  border: 1px solid #eee;
 }
 
 .app-detail__switch {

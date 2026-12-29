@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,6 +60,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -73,6 +75,8 @@ public class McBedrockServiceImpl implements McBedrockService {
     private static final byte[] LAST_PLAYED = "LastPlayed".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] LAST_PLAYED_CAMEL = "lastPlayed".getBytes(StandardCharsets.US_ASCII);
     private static final long MAX_UPLOAD_BYTES = 512L * 1024 * 1024;
+    /** 还没写进 permissions.json 的人。与服务器 default-player-permission-level=visitor 一致。 */
+    private static final String UNLISTED_PERMISSION = "visitor";
 
     private final McBedrockProperties properties;
     private final ObjectMapper objectMapper;
@@ -111,18 +115,26 @@ public class McBedrockServiceImpl implements McBedrockService {
     }
 
     @Override
-    public Resource downloadWorld(String folder) {
+    public void ensureWorldDownloadable(String folder) {
+        requireConfigured();
+        resolveWorldDir(folder);
+    }
+
+    @Override
+    public void writeWorldZip(String folder, OutputStream out) {
         requireConfigured();
         Path world = resolveWorldDir(folder);
-        Path zip;
         try {
-            zip = Files.createTempFile("mc-world-", ".zip");
-            zip.toFile().deleteOnExit();
-            zipWorld(world, zip);
+            zipWorld(world, out);
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "打包世界失败");
         }
-        return new FileSystemResource(zip);
+    }
+
+    @Override
+    public Resource downloadBackup(String filename) {
+        requireConfigured();
+        return new FileSystemResource(resolveBackupFile(filename));
     }
 
     @Override
@@ -296,6 +308,16 @@ public class McBedrockServiceImpl implements McBedrockService {
     @Override
     public McOpResultVO backupNow() {
         requireConfigured();
+        if (serverRunning()) {
+            writeRuntimePhase("BACKING_UP", true, "正在备份，不会停服");
+            McOpResultVO queued = enqueue("BACKUP", Map.of("mode", "hot"));
+            return McOpResultVO.builder()
+                    .opId(queued.getOpId())
+                    .action("BACKUP")
+                    .status("QUEUED")
+                    .message("已开始备份。不会停服，写好后存档里会多一张卡片，右侧也会多一份压缩包。")
+                    .build();
+        }
         Path backups = home().resolve("backups");
         String stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
                 .withZone(java.time.ZoneId.systemDefault())
@@ -308,8 +330,7 @@ public class McBedrockServiceImpl implements McBedrockService {
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "生成备份失败");
         }
-        boolean running = readRuntime().running();
-        writeRuntimePhase(running ? "RUNNING" : "SLEEPING", running, "");
+        writeRuntimePhase("SLEEPING", false, "");
         return McOpResultVO.builder()
                 .opId("inline")
                 .action("BACKUP")
@@ -646,7 +667,7 @@ public class McBedrockServiceImpl implements McBedrockService {
                     byXuid.put(xuid, McPlayerVO.builder()
                             .xuid(xuid)
                             .name(n.path("name").asText(""))
-                            .permission("member")
+                            .permission(UNLISTED_PERMISSION)
                             .allowlisted(true)
                             .build());
                 } else {
@@ -682,7 +703,7 @@ public class McBedrockServiceImpl implements McBedrockService {
                     byXuid.put(xuid, McPlayerVO.builder()
                             .xuid(xuid)
                             .name(n.path("name").asText(""))
-                            .permission("member")
+                            .permission(UNLISTED_PERMISSION)
                             .allowlisted(false)
                             .online(online)
                             .build());
@@ -1115,7 +1136,7 @@ public class McBedrockServiceImpl implements McBedrockService {
     private void cloneCurrentWorld(String stamp) throws IOException {
         String current = currentLevelName();
         if (!StringUtils.hasText(current)) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "还没有当前世界，无法冷备");
+            throw new BusinessException(ErrorCode.NOT_FOUND, "还没有当前世界，无法备份");
         }
         Path src = dataDir().resolve("worlds").resolve(current);
         if (!Files.isDirectory(src)) {
@@ -1292,9 +1313,17 @@ public class McBedrockServiceImpl implements McBedrockService {
         return uniqueCloneDir(safe, stamp).getFileName().toString();
     }
 
-    private void zipWorld(Path world, Path zip) throws IOException {
-        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zip));
+    private void zipWorld(Path world, OutputStream out) throws IOException {
+        // 不关闭 HTTP 响应流；LevelDB 本身已压缩，优先打包速度。
+        OutputStream keepOpen = new FilterOutputStream(out) {
+            @Override
+            public void close() throws IOException {
+                flush();
+            }
+        };
+        try (ZipOutputStream zos = new ZipOutputStream(keepOpen);
              Stream<Path> walk = Files.walk(world)) {
+            zos.setLevel(Deflater.BEST_SPEED);
             Path root = world.getFileName();
             walk.filter(Files::isRegularFile).forEach(p -> {
                 try {

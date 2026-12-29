@@ -1,6 +1,12 @@
 name: ai-coding-station
 
 services:
+  site-worker:
+    profiles: ["site"]
+    extends:
+      file: compose.site-worker.yaml
+      service: site-worker
+
   mysql:
     image: mysql:9.5.0
     container_name: mysql-db
@@ -117,8 +123,12 @@ services:
       - "80:80"
       - "8088:80"
       - "443:443"
+      # 宿主机 8090 已被 1Panel 占用。站点入口只绑本机 18090，公网由站点域名反代过来。
+      - "127.0.0.1:18090:8090"
     volumes:
       - ./tmp/code_deploy:/usr/share/nginx/html
+      - ./tmp/site_data/versions:/srv/site-versions:ro
+      - ./nginx/site.conf:/etc/nginx/site.conf:ro
       - ./tmp/covers:/usr/share/nginx/static/covers
       - ./nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
       - ./certbot/www:/var/www/certbot:ro
@@ -185,6 +195,16 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-https://davidcwq.online}
+      SITE_ROLLOUT: ${SITE_ROLLOUT:-}
+      SITE_ORIGIN: ${SITE_ORIGIN:-https://sites.davidcwq.online}
+      SITE_WORKER_TIMEOUT_SECONDS: ${SITE_WORKER_TIMEOUT_SECONDS:-165}
+      SITE_NGINX: "true"
+      SITE_MULTI_AGENT_ENABLED: ${SITE_MULTI_AGENT_ENABLED:-true}
+      SITE_SEARCH_ENABLED: ${SITE_SEARCH_ENABLED:-true}
+      SITE_PIXABAY_API_KEY: ${SITE_PIXABAY_API_KEY:-}
+      SITE_PEXELS_ENABLED: ${SITE_PEXELS_ENABLED:-false}
+      SITE_PEXELS_RIGHTS_VERIFIED: ${SITE_PEXELS_RIGHTS_VERIFIED:-false}
+      SITE_PEXELS_API_KEY: ${SITE_PEXELS_API_KEY:-}
       PUBLIC_DEPLOY_HOST: ${PUBLIC_DEPLOY_HOST:-http://your-domain.com:port}
       PUBLIC_COVERS_BASE: ${PUBLIC_COVERS_BASE:-http://your-domain.com:port}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
@@ -198,6 +218,8 @@ services:
       - "8142:8142"
     volumes:
       - ./tmp/code_output:/app/tmp/code_output
+      - ./tmp/site_data:/app/tmp/site_data
+      - ./tmp/site_worker:/app/tmp/site_worker
       - ./tmp/code_deploy:/app/tmp/code_deploy
       - ./tmp/covers:/app/tmp/covers
       - ${MC_BEDROCK_HOST_DIR:-/root/mc-bedrock-server}:/opt/bedrock

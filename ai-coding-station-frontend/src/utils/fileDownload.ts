@@ -41,3 +41,16 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
 }
+
+/**
+ * 交给浏览器原生下载（带 Cookie）。适合服务端边生成边传的大文件，
+ * Edge / Chrome 会立刻出下载进度，不必等整包进内存。
+ */
+export function triggerNativeDownload(url: string): void {
+  const a = document.createElement('a')
+  a.href = url
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+}

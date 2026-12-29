@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750">
+  <title>晨光咖啡 · AI Coding Station · CC0-1.0</title>
+  <rect width="1200" height="750" fill="#e9b17c"/>
+  <circle cx="920" cy="135" r="360" fill="#fbda96"/>
+  <path fill="#9c4938" d="M0 555 1200 270V750H0Z"/>
+  <path fill="#72332c" d="m250 475 405-44 278 133-740 186H0V604Z"/>
+  <g transform="rotate(-14 640 400)">
+    <ellipse cx="620" cy="405" rx="335" ry="263" fill="#f9edce"/>
+    <ellipse cx="616" cy="412" rx="287" ry="218" fill="#eac5a1"/>
+    <ellipse cx="604" cy="447" rx="207" ry="160" fill="#bc7961"/>
+    <ellipse cx="847" cy="392" rx="71" ry="48" fill="none" stroke="#fff9e5" stroke-width="32"/>
+    <path d="M398 336h436c-1 304-436 304-436 0" fill="#fff8e1"/>
+    <ellipse cx="616" cy="337" rx="205" ry="153" fill="#6e3425" stroke="#fffcf0" stroke-width="26"/>
+    <ellipse cx="616" cy="348" rx="189" ry="137" fill="#b86b3a"/>
+    <path d="M590 444C535 402 438 340 489 296Q544 251 615 319Q685 253 734 296C790 345 681 404 615 456Z" fill="#fcebc8"/>
+    <path d="M610 414Q498 358 520 320Q543 294 614 345Q689 292 713 324Q731 356 610 414" fill="#ce8750"/>
+    <path d="M615 395Q530 353 558 337Q577 328 615 366Q666 317 678 342Q687 363 615 395" fill="#fcebc8"/>
+  </g>
+  <g fill="#50372b" stroke="#9c4938" stroke-width="5">
+    <ellipse cx="1025" cy="554" rx="42" ry="25" transform="rotate(32 1025 554)"/>
+    <ellipse cx="1084" cy="620" rx="28" ry="45" transform="rotate(30 1084 620)"/>
+    <path d="M990 541q32-8 65 32m10 79q0-43 40-66" fill="none"/>
+  </g>
+  <path d="M0 0h233Q140 50 73 66Q230 56 325 170Q177 186 98 118Q172 185 178 307Q35 240 0 106Z" fill="#35554b"/>
+</svg>

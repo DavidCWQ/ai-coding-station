@@ -18,8 +18,9 @@ public class AppDeployRequest implements Serializable {
     @NotNull
     private Long appId;
 
-    /**
-     * 要部署的那一版。空则部署当前工作目录。
-     */
+    /** 准备和确认发布时必须明确指定同一个已校验版本。 */
     private Long messageId;
+
+    /** 仅确认发布时必填，由 prepare 签发。 */
+    private String confirmationId;
 }

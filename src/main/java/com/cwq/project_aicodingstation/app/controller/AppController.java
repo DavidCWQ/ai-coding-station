@@ -8,6 +8,10 @@ import com.cwq.project_aicodingstation.app.dto.AppDeployRequest;
 import com.cwq.project_aicodingstation.app.dto.AppQueryRequest;
 import com.cwq.project_aicodingstation.app.dto.AppUpdateRequest;
 import com.cwq.project_aicodingstation.app.version.CodeVersionService;
+import com.cwq.project_aicodingstation.app.workflow.SiteAccess;
+import com.cwq.project_aicodingstation.app.workflow.SiteWorkflowOrchestrator;
+import com.cwq.project_aicodingstation.app.workflow.SiteReleaseService;
+import com.cwq.project_aicodingstation.app.workflow.SiteVersions;
 import com.cwq.project_aicodingstation.app.config.AppDeployConfig;
 import com.cwq.project_aicodingstation.app.entity.App;
 import com.cwq.project_aicodingstation.app.service.AppService;
@@ -59,6 +63,15 @@ public class AppController {
 
     @Resource
     private CodeVersionService codeVersionService;
+
+    @Resource
+    private SiteWorkflowOrchestrator workflow;
+    @Resource
+    private SiteAccess siteAccess;
+    @Resource
+    private SiteVersions siteVersions;
+    @Resource
+    private SiteReleaseService releases;
 
     /* ======================= 用户接口 ======================= */
 
@@ -132,6 +145,7 @@ public class AppController {
                                                        @RequestParam Long sessionId,
                                                        @RequestParam String message,
                                                        HttpServletRequest request) {
+        siteAccess.requireLegacy(appId);
         return SSEStreamUtils.toJsonDataSSE(appService
                 .chatToGenCode(appId, sessionId, message, userService.getUserLoginVO(request))
         );
@@ -143,9 +157,13 @@ public class AppController {
     @PostMapping(value = "/chat/genCode", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> chatToGenCode(@RequestBody @Valid AppChatGenCodeRequest req,
                                                        HttpServletRequest request) {
+        if (Integer.valueOf(2).equals(req.getProtocolVersion())) {
+            return workflow.stream(req, userService.getUserLoginVO(request));
+        }
+        siteAccess.requireLegacy(req.getAppId());
         return SSEStreamUtils.toJsonDataSSE(appService
                 .chatToGenCode(req.getAppId(), req.getSessionId(), req.getMessage(),
-                        userService.getUserLoginVO(request))
+                        userService.getUserLoginVO(request), Boolean.TRUE.equals(req.getReasoning()))
         );
     }
 
@@ -155,6 +173,7 @@ public class AppController {
     @PostMapping("/code/version/list")
     public BaseResponse<List<Long>> listCodeVersions(@RequestBody @Valid AppCodeVersionListRequest req,
                                                      HttpServletRequest request) {
+        siteAccess.requireLegacy(req.getAppId());
         return ResultUtils.success(codeVersionService.listVersions(
                 req.getAppId(), req.getSessionId(), userService.getUserLoginVO(request)));
     }
@@ -165,6 +184,7 @@ public class AppController {
     @PostMapping("/code/version/pin")
     public BaseResponse<Boolean> pinCodeVersion(@RequestBody @Valid AppCodeVersionRequest req,
                                                 HttpServletRequest request) {
+        siteAccess.requireLegacy(req.getAppId());
         codeVersionService.pin(req.getAppId(), req.getSessionId(), req.getMessageId(),
                 userService.getUserLoginVO(request));
         return ResultUtils.success(true);
@@ -176,6 +196,7 @@ public class AppController {
     @PostMapping("/code/version/continue")
     public BaseResponse<Boolean> continueCodeVersion(@RequestBody @Valid AppCodeVersionRequest req,
                                                      HttpServletRequest request) {
+        siteAccess.requireLegacy(req.getAppId());
         codeVersionService.continueFrom(req.getAppId(), req.getSessionId(), req.getMessageId(),
                 userService.getUserLoginVO(request));
         return ResultUtils.success(true);
@@ -187,6 +208,11 @@ public class AppController {
     @PostMapping("/deploy")
     public BaseResponse<String> deployApp(@RequestBody AppDeployRequest req,
                                           HttpServletRequest request) {
+        BusinessAssert.notNull(req.getAppId(), ErrorCode.PARAMS_MISSING, "应用 ID 不能为空");
+        if (siteAccess.managed(req.getAppId()) || req.getConfirmationId() != null) {
+            siteAccess.requireWritable(req.getAppId());
+            return ResultUtils.success(releases.confirm(req, userService.getUserLoginVO(request)));
+        }
         return ResultUtils.success(
                 appService.deployApp(req, userService.getUserLoginVO(request))
         );
@@ -218,7 +244,8 @@ public class AppController {
 
         String sourceDirName = app.getCodeGenType() + "_" + appId;
         String sourceDirPath = appDeployConfig.getOutputDir() + File.separator + sourceDirName;
-        File sourceDir = messageId == null
+        File sourceDir = siteAccess.managed(appId) ? siteVersions.download(appId, messageId).toFile()
+                : messageId == null
                 ? new File(sourceDirPath)
                 : codeVersionService.requireSnapshot(app, messageId).toFile();
         BusinessAssert.requireTrue(sourceDir.exists() && sourceDir.isDirectory(),

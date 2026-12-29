@@ -20,6 +20,7 @@
 9. [开发笔记](./dev-notes.md)（登录限流、邮箱重置、部署、缓存、测试与本地环境踩坑）
 10. [基岩服管理台复盘](./mc-bedrock-retrospective.md)（独立进程、NetherNet/RakNet、状态机、时间戳、本机 Lombok）
 11. [RakNet 协议（Bedrock Wiki）](https://wiki.bedrock.dev/servers/raknet)（加服列表 Unconnected Ping / Pong）
+12. [建站工作流](./site-workflow.md)（版本、搜索、配图、多 agent 与执行过程）
 
 ---
 
@@ -27,8 +28,9 @@
 
 - **应用工坊（App Module）**
   - 应用 CRUD、分页、精选、详情；
-  - 代码生成对话，落盘默认 `tmp/code_output`，支持 ZIP 下载；
-  - 部署产物进入 `tmp/code_deploy`，由 Nginx 提供预览；使用 Playwright 生成封面截图。
+  - 未进入灰度的应用仍走原来的生成目录和 `tmp/code_deploy`；
+  - 进入建站工作流的应用按版本保存，预览和发布使用独立站点域。说明见 [`site-workflow.md`](./site-workflow.md)；
+  - 封面截图仍由 Playwright 生成。
 
 - **代码生成对话（Chat Module，依附于 App）**
   - 基于 LangChain4j + DeepSeek 实现；后端使用 `Flux<ServerSentEvent<String>>` 流式输出，前端通过 `useSSEChat` 消费；
@@ -131,8 +133,8 @@
 
 #### Docker Compose 与生产部署
 
-- `compose.yaml`：主要用于本地开发时启动 MySQL、Redis、postgres-rag 与 Nginx。  
-- `compose.prod.yaml`：包含 `backend` / `frontend` / `db-migrate` / `postgres-rag` / `nginx` 等完整编排，适合生产或自建环境部署。  
+- `compose.yaml`：主要用于本地开发时启动 MySQL、Redis、postgres-rag 与 Nginx。站点预览在本机 `127.0.0.1:8090`。  
+- `compose.prod.yaml`：包含 `backend` / `frontend` / `db-migrate` / `postgres-rag` / `nginx` 等完整编排，适合生产或自建环境部署。生产站点入口绑在宿主机 `127.0.0.1:18090`，因为这台服务器的 `8090` 已被 1Panel 占用。`scripts/deploy-prod.sh` 会创建 `tmp/site_data`、`tmp/site_worker`，并在未另行指定时启用 `COMPOSE_PROFILES=site`。`SITE_ROLLOUT` 为空时，现有应用仍走旧生成路径。
 - `SPRING_PROFILES_ACTIVE=prod`：在生产中启用 `application-prod.yml`，覆盖数据源、Redis、RAG 等配置。
 
 更多部署细节请参考：
@@ -151,7 +153,8 @@
 - 对话模型：`DEEPSEEK_API_KEY`、`langchain4j.open-ai.*`；
 - RAG：`ai.rag.*`、`rag.datasource.*`、`DASHSCOPE_API_KEY`；
 - 护轨：`ai.guardrail.*`；
-- 部署与前端：`app.deploy.*`、`app.screenshot.*`、`PUBLIC_DEPLOY_HOST`、`PUBLIC_COVERS_BASE`、`VITE_APP_API_BASE_URL`、`VITE_DEV_PROXY_TARGET` 等。
+- 部署与前端：`app.deploy.*`、`app.screenshot.*`、`PUBLIC_DEPLOY_HOST`、`PUBLIC_COVERS_BASE`、`VITE_APP_API_BASE_URL`、`VITE_DEV_PROXY_TARGET` 等；
+- 建站工作流：`SITE_ROLLOUT`、`SITE_ORIGIN`、`SITE_MULTI_AGENT_ENABLED`、`SITE_SEARCH_ENABLED`、`SITE_PIXABAY_API_KEY`。详见 [`config.md`](./config.md)。
 
 ---
 

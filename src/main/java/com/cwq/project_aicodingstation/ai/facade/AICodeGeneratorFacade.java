@@ -22,6 +22,8 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.io.File;
 
@@ -67,27 +69,17 @@ public class AICodeGeneratorFacade {
      * @return 流式响应
      */
     private Flux<StreamChunk> processCodeStream(Flux<StreamChunk> codeStream, CodeGenTypeEnum codeGenType, Long appId) {
-        StringBuilder builder = new StringBuilder();
-        return codeStream
-                .doOnNext(chunk -> {
-                    if (!chunk.reasoning()) {
-                        builder.append(chunk.text());
-                    }
-                })
-                .doOnComplete(() -> { // 流式返回完成后保存代码
-                    try {
-                        String full = builder.toString();
-                        Object parsed = codeParser.executeParser(full, codeGenType);
-                        if (!hasSavableCode(parsed)) {
-                            log.info("回复里没有新的代码，保留已有页面, appId={}", appId);
-                            return;
-                        }
-                        File dir = codeFileSaver.executeSaver(parsed, codeGenType, appId);
-                        log.info("(生成代码)保存成功: {}", dir.getAbsolutePath());
-                    } catch (Exception e) {
-                        log.error("(生成代码)保存失败", e);
-                    }
-                });
+        // Legacy only. Saving is part of the stream, so a failed write cannot emit a successful done.
+        return Flux.defer(() -> {
+            StringBuilder builder = new StringBuilder();
+            Mono<StreamChunk> save = Mono.<StreamChunk>fromRunnable(() -> {
+                Object parsed = codeParser.executeParser(builder.toString(), codeGenType);
+                if (hasSavableCode(parsed)) codeFileSaver.executeSaver(parsed, codeGenType, appId);
+            }).subscribeOn(Schedulers.boundedElastic());
+            return codeStream.doOnNext(chunk -> {
+                if (!chunk.reasoning()) builder.append(chunk.text());
+            }).concatWith(save);
+        });
     }
 
     /**
@@ -99,9 +91,14 @@ public class AICodeGeneratorFacade {
      */
     public Flux<StreamChunk> generateAndSaveCodeStream(String userMessage, CodeGenTypeEnum codeGenType,
                                                        Long appId, Long sessionId) {
+        return generateAndSaveCodeStream(userMessage, codeGenType, appId, sessionId, false);
+    }
+
+    public Flux<StreamChunk> generateAndSaveCodeStream(String userMessage, CodeGenTypeEnum codeGenType,
+                                                       Long appId, Long sessionId, boolean reasoning) {
         BusinessAssert.notNull(codeGenType, ErrorCode.SYSTEM_ERROR, "生成类型为空");
         AICodeGeneratorService aiCodeGeneratorService =
-                aiCodeGeneratorServiceFactory.getAICodeGeneratorService(sessionId);
+                aiCodeGeneratorServiceFactory.getAICodeGeneratorService(sessionId, reasoning);
         return processCodeStream(
                 TokenStreamSupport.flux(aiCodeGeneratorService.generateCodeStream(userMessage, codeGenType)),
                 codeGenType, appId

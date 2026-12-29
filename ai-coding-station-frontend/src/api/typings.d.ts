@@ -70,6 +70,7 @@ declare namespace API {
     appId: number;
     sessionId: number;
     message: string;
+    reasoning?: boolean;
   };
 
   type AppDeployRequest = {

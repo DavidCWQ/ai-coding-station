@@ -14,6 +14,8 @@ import type { VisualEditorSelectedElement } from '@/features/app-editor/utils/vi
 
 const props = defineProps<{
   src: string
+  /** v2 由预览服务加载编辑桥，父页面不再访问 iframe DOM。 */
+  v2?: boolean
   /** 父页面「可视化编辑」开关 */
   visualEditActive: boolean
 }>()
@@ -35,6 +37,7 @@ const updateAllowedOrigin = () => {
 
 const onWindowMessage = (ev: MessageEvent) => {
   try {
+    if (!props.visualEditActive || !iframeLoadedForSrc.value) return
     const iframe = iframeRef.value
     if (!isTrustedVisualEditorMessage(ev, iframe, allowedOrigin.value)) return
     const payload = parseElementSelectedFromMessage(ev.data)
@@ -50,6 +53,10 @@ const applyVisualEditToIframe = (): boolean => {
   if (!iframe || !props.src) return false
   const origin = getUrlOrigin(props.src)
   if (!origin) return false
+  if (props.v2) {
+    postVisualEditorActive(iframe, props.visualEditActive, origin)
+    return true
+  }
   if (!canAccessIframeDocument(iframe)) return false
 
   const parentOrigin = window.location.origin
@@ -102,7 +109,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('message', onWindowMessage)
   const iframe = iframeRef.value
   const origin = allowedOrigin.value
-  if (iframe && origin && canAccessIframeDocument(iframe)) {
+  if (iframe && origin && (props.v2 || canAccessIframeDocument(iframe))) {
     postVisualEditorActive(iframe, false, origin)
   }
 })
@@ -126,9 +133,11 @@ watch(
 
 <template>
   <iframe
+    :key="src"
     ref="iframeRef"
     class="iframe-preview"
     :src="src"
+    :sandbox="v2 ? 'allow-scripts allow-same-origin' : undefined"
     title="preview"
     @load="onIframeLoad"
   />

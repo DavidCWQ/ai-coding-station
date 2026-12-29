@@ -17,7 +17,13 @@ git checkout "${BRANCH}"
 git pull --ff-only origin "${BRANCH}"
 
 echo "[deploy] ensuring temp directories..."
-mkdir -p tmp/code_output tmp/code_deploy tmp/covers certbot/www certbot/conf
+mkdir -p tmp/code_output tmp/code_deploy tmp/covers tmp/site_data/versions tmp/site_worker certbot/www certbot/conf
+# site-worker 以 uid 1000 写任务目录。
+chown -R 1000:1000 tmp/site_worker
+chmod 755 tmp/site_worker
+
+# 未写进 .env 时也拉起站点浏览器。SITE_ROLLOUT 仍由 .env 决定，空值不会切换现有应用。
+export COMPOSE_PROFILES="${COMPOSE_PROFILES:-site}"
 
 echo "[deploy] ensuring TLS files exist so nginx can start..."
 bash "${PROJECT_DIR}/scripts/ssl-certbot.sh" ensure-placeholder

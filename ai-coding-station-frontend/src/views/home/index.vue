@@ -53,7 +53,7 @@ const roadmap = [
       </h1>
       <p class="home__eyebrow">AI Coding Station</p>
       <p class="home__lead">
-        通过对话生成、修改页面，配合图片素材、一键部署，帮你在几分钟内，完成可演示、可上线的原型作品。
+        通过对话生成、修改可部署的网站，配合资料来源、图片素材和版本发布，帮你在几分钟内完成可演示、可分享的作品。
       </p>
       <div class="home__cta">
         <RouterLink to="/app" custom v-slot="{ navigate }">
@@ -208,7 +208,7 @@ const roadmap = [
   gap: 16px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .home__pillar-list {
     grid-template-columns: 1fr;
   }
@@ -219,14 +219,19 @@ const roadmap = [
   border: 1px solid var(--home-border);
   padding: 22px 20px;
   background: linear-gradient(160deg, #fff 0%, #fafbff 100%);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.28s ease,
+    box-shadow 0.28s ease;
 }
 
-.home__pillar-card:hover {
-  border-color: rgba(37, 99, 235, 0.2);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+@media (hover: hover) {
+  .home__pillar-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(37, 99, 235, 0.2);
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.1);
+  }
 }
 
 .home__pillar-icon {
@@ -287,9 +292,47 @@ const roadmap = [
   gap: 16px;
   flex-wrap: wrap;
   padding: 16px 18px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fff;
   border: 1px solid var(--home-border);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.28s ease;
+}
+
+@media (hover: hover) {
+  .home__roadmap-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home__pillar-card,
+  .home__roadmap-card {
+    transition: none;
+  }
+
+  .home__pillar-card:hover,
+  .home__roadmap-card:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .home__hero {
+    padding: 20px 0 28px;
+    margin-bottom: 28px;
+  }
+
+  .home__cta :deep(.ant-btn) {
+    min-height: 40px;
+  }
+
+  .home__roadmap {
+    padding: 20px 16px;
+  }
 }
 
 .home__roadmap-main {

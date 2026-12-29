@@ -72,18 +72,32 @@ onMounted(() => {
 }
 
 .agent-card {
-  border-radius: 12px;
+  border-radius: 16px;
   color: rgba(0, 0, 0, 0.85);
   cursor: pointer;
   min-height: 160px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 10px 28px rgba(15, 30, 60, 0.08);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.28s ease;
   border: 1px solid rgba(5, 5, 5, 0.06);
 }
 
-.agent-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+@media (hover: hover) {
+  .agent-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 42px rgba(15, 30, 60, 0.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-card {
+    transition: none;
+  }
+
+  .agent-card:hover {
+    transform: none;
+  }
 }
 
 .agent-card:focus-visible {

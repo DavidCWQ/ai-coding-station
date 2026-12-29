@@ -1,0 +1,11 @@
+# This tag must match scripts/package-lock.json. No application code or configuration.
+FROM mcr.microsoft.com/playwright:v1.58.2-noble
+WORKDIR /worker
+COPY scripts/package.json scripts/package-lock.json ./
+RUN npm ci --omit=optional --ignore-scripts --no-audit --no-fund \
+    && npm cache clean --force
+COPY scripts/site-worker.js scripts/site-files.js ./
+ENV HOME=/tmp
+USER 1000:1000
+RUN node -e "require('node:fs').accessSync(require('playwright').chromium.executablePath(), 1)"
+ENTRYPOINT ["node", "site-worker.js", "/jobs"]

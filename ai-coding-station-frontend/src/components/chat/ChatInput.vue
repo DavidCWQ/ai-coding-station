@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { PaperClipOutlined, CloseCircleOutlined } from '@ant-design/icons-vue'
+import ReasoningToggle from '@/components/chat/ReasoningToggle.vue'
 
 const props = defineProps<{
   modelValue: string
@@ -11,6 +12,7 @@ const props = defineProps<{
   replaceLoading?: boolean
   canReplaceImage?: boolean
   selectedImageName?: string
+  reasoning?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +22,7 @@ const emit = defineEmits<{
   'choose-image': [file: File]
   'replace-image': []
   'clear-image': []
+  'update:reasoning': [value: boolean]
 }>()
 
 const local = ref(props.modelValue)
@@ -103,6 +106,11 @@ const onPressEnter = (e: Event) => {
         <span class="chat-input__hint">Enter 发送 · Shift+Enter 换行</span>
       </div>
       <div class="chat-input__tools">
+        <ReasoningToggle
+          :model-value="!!reasoning"
+          :disabled="loading || disabled"
+          @update:model-value="emit('update:reasoning', $event)"
+        />
         <input
           ref="fileInput"
           type="file"
@@ -130,8 +138,11 @@ const onPressEnter = (e: Event) => {
             <span class="chat-input__icon-only" aria-hidden="true">替换</span>
           </a-button>
         </a-tooltip>
-        <a-button v-if="loading" danger @click="onCancel">停止</a-button>
-        <a-button type="primary" :loading="loading" :disabled="disabled" @click="onSubmit">发送</a-button>
+        <a-button v-if="loading" class="chat-input__action" danger @click="onCancel">
+          <template #icon><span class="chat-input__stop" aria-hidden="true" /></template>
+          停止
+        </a-button>
+        <a-button v-else class="chat-input__action" type="primary" :disabled="disabled" @click="onSubmit">发送</a-button>
       </div>
     </div>
   </div>
@@ -139,6 +150,7 @@ const onPressEnter = (e: Event) => {
 
 <style scoped>
 .chat-input {
+  container-type: inline-size;
   border: 1px solid rgba(5, 5, 5, 0.12);
   border-radius: 12px;
   padding: 10px 12px;
@@ -185,21 +197,36 @@ const onPressEnter = (e: Event) => {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  margin-left: auto;
+}
+
+.chat-input__tools :deep(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.chat-input__tools .chat-input__action {
+  margin-left: auto;
+  min-width: 72px;
+}
+
+.chat-input__stop {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: currentColor;
 }
 
 .chat-input__icon-only {
   display: none;
 }
 
-@media (max-width: 768px) {
-  .chat-input {
-    padding: 8px 10px;
-  }
-
-  .chat-input__hint {
-    display: none;
-  }
-
+/* 按输入框自身宽度收起，兼顾窄屏和桌面端较窄的对话栏。 */
+@container (max-width: 520px) {
   .chat-input__hints {
     display: none;
   }
@@ -212,21 +239,26 @@ const onPressEnter = (e: Event) => {
     width: 100%;
   }
 
-  .chat-input__tools :deep(.ant-btn) {
-    min-height: 40px;
-  }
-
-  .chat-input__tools :deep(.ant-btn-primary),
-  .chat-input__tools :deep(.ant-btn-dangerous) {
-    margin-left: auto;
-  }
-
   .chat-input__label {
     display: none;
   }
 
   .chat-input__icon-only {
     display: inline;
+  }
+
+  .chat-input__tools :deep(.reason-toggle) {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .chat-input {
+    padding: 8px 10px;
+  }
+
+  .chat-input__tools :deep(.ant-btn) {
+    min-height: 40px;
   }
 }
 
