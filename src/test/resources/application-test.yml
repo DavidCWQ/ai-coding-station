@@ -21,3 +21,8 @@ ai:
   rag:
     enabled: false
     ingest-on-startup: false
+
+app:
+  user:
+    avatar-dir: ${java.io.tmpdir}/ai-coding-station-avatars-test
+    avatar-migrate-on-startup: false

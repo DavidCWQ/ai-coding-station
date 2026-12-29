@@ -159,6 +159,8 @@ docker compose -f compose.yaml up -d mysql redis nginx postgres-rag
 
 - `app.user.registration-enabled`（本地默认 `true`）：在 `application.yml` 中配置，允许新用户注册；
 - `APP_USER_REGISTRATION_ENABLED`：生产环境通过环境变量覆盖该值（在 `application-prod.yml` 中默认 `false`）。
+- `app.user.avatar-dir`：用户头像目录，默认 `tmp/avatars`。生产 Compose 把该目录挂进后端容器，更新头像会替换同一用户的旧文件。
+- `app.user.avatar-migrate-on-startup`：启动后是否把仍为外链的头像下载到上述目录。下载失败时保留原地址。
 
 用于控制前端注册入口与后端接口的行为，避免在公开环境中无控制地开放注册。
 

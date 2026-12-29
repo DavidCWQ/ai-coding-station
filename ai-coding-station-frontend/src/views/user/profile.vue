@@ -5,6 +5,7 @@ import type { Rule } from 'ant-design-vue/es/form/interface'
 import { storeToRefs } from 'pinia'
 
 import { bindEmail, updateMyProfile } from '@/api/userController'
+import { cacheRemoteAvatar, isExternalAvatarUrl } from '@/features/user/avatarCache'
 import { useLoginUserStore } from '@/stores/loginUser'
 
 type ProfileFormModel = {
@@ -107,10 +108,19 @@ const onSave = async () => {
 
   try {
     loading.value = true
+    let avatar = form.userAvatar
+    if (isExternalAvatarUrl(avatar)) {
+      try {
+        avatar = await cacheRemoteAvatar(avatar)
+        form.userAvatar = avatar
+      } catch {
+        // 浏览器取不回时，再交给服务器按原地址下载
+      }
+    }
     await updateMyProfile({
       id,
       userName: form.userName,
-      userAvatar: form.userAvatar,
+      userAvatar: avatar,
       userProfile: form.userProfile,
     })
     await loginUserStore.fetchLoginUser({ force: true })

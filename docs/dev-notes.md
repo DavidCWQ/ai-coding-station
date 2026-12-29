@@ -183,6 +183,7 @@
 - 证书和 Nginx 如果先直接改在生产机上，服务器工作区会变脏。下一次生产部署 `git pull` 会因为未提交修改失败。同样的文件必须先进入 `main`。拉取前不要把服务器上的该文件改回旧版，否则站点 HTTPS 会掉。
 - 已经进入新流程的应用，清空 `SITE_ROLLOUT` 也不会退回旧的写入接口。灰度先用一个专门的测试应用，不要先拿精选应用试。
 - 生产 CORS 默认只允许 `APP_PUBLIC_BASE_URL`，也就是 `https://davidcwq.online`。手机浏览器常打开 `https://www.davidcwq.online`，页面能出来，登录和列表接口会返回 403。`www` 的 80 和 443 都转到主站，证书校验路径除外。
+- 用户头像如果只存外链，每次打开页面都要再访问原来的图床。现在把头像文件放在 `tmp/avatars`，库里改成本站 `/api/avatars/`。生产机访问部分图床会失败，所以浏览器能取回图片时先由页面上传；服务器自己下载只作为补充。更新头像时替换该用户的旧文件。
 
 ---
 
@@ -198,6 +199,7 @@
 | 邮箱列 | `sql/006_add_user_email.sql` |
 | 登录勾选、忘记密码入口 | `views/user/login.vue` |
 | 绑定邮箱 | `views/user/profile.vue` |
+| 用户头像落盘 | `user/avatar/`、`tmp/avatars` |
 | 基岩服 | [基岩服管理台复盘](./mc-bedrock-retrospective.md) |
 | 建站版本、搜索、配图和执行过程 | [建站工作流](./site-workflow.md) |
 | 分享、导出、评价 | 上文第 7 节 |

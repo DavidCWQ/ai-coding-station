@@ -222,6 +222,7 @@ services:
       - ./tmp/site_worker:/app/tmp/site_worker
       - ./tmp/code_deploy:/app/tmp/code_deploy
       - ./tmp/covers:/app/tmp/covers
+      - ./tmp/avatars:/app/tmp/avatars
       - ${MC_BEDROCK_HOST_DIR:-/root/mc-bedrock-server}:/opt/bedrock
 
   # 前端构建服务：只负责将 ai-coding-station-frontend 构建产物复制到 tmp/code_deploy

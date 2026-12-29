@@ -23,7 +23,7 @@ git checkout "${BRANCH}"
 git pull --ff-only origin "${BRANCH}"
 
 echo "[deploy] ensuring temp directories..."
-mkdir -p tmp/code_output tmp/code_deploy tmp/covers tmp/site_data/versions tmp/site_worker certbot/www certbot/conf
+mkdir -p tmp/code_output tmp/code_deploy tmp/covers tmp/avatars tmp/site_data/versions tmp/site_worker certbot/www certbot/conf
 # site-worker 以 uid 1000 写任务目录。
 chown -R 1000:1000 tmp/site_worker
 chmod 755 tmp/site_worker
