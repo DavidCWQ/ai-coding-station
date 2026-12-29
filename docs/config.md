@@ -187,7 +187,7 @@ docker compose -f compose.yaml up -d mysql redis nginx postgres-rag
 - `SITE_SEARCH_ENABLED`：是否允许 DeepSeek 搜索。默认 `true`，复用 `DEEPSEEK_API_KEY`，搜索按次另计费。
 - `SITE_PIXABAY_API_KEY`：填写后启用 Pixabay。本地写在 `application-local.yml`，生产写在服务器 `.env`。
 - `SITE_WORKER_TIMEOUT_SECONDS`：等待单个浏览器任务的时间，默认 165。
-- 生产 Compose 把站点 Nginx 映射到宿主机 `127.0.0.1:18090`。容器内仍是 8090。公网不要直接暴露这个端口。
+- 生产 Compose 把站点 Nginx 映射到宿主机 `127.0.0.1:18090`。容器内仍是 8090。公网不要直接暴露这个端口。`https://sites.davidcwq.online` 由 `nginx-proxy` 的 443 终止，并使用与 8090 相同的站点规则。
 
 Pexels 默认关闭。只有确认缓存、署名、公开发布和源码下载都允许后，才同时设置 `SITE_PEXELS_ENABLED`、`SITE_PEXELS_RIGHTS_VERIFIED` 和 `SITE_PEXELS_API_KEY`。
 

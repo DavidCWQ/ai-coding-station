@@ -134,7 +134,7 @@
 #### Docker Compose 与生产部署
 
 - `compose.yaml`：主要用于本地开发时启动 MySQL、Redis、postgres-rag 与 Nginx。站点预览在本机 `127.0.0.1:8090`。  
-- `compose.prod.yaml`：包含 `backend` / `frontend` / `db-migrate` / `postgres-rag` / `nginx` 等完整编排，适合生产或自建环境部署。生产站点入口绑在宿主机 `127.0.0.1:18090`，因为这台服务器的 `8090` 已被 1Panel 占用。`scripts/deploy-prod.sh` 会创建 `tmp/site_data`、`tmp/site_worker`，并在未另行指定时启用 `COMPOSE_PROFILES=site`。CD 用 `bash` 调用这个脚本；如果服务器上只是执行权限和仓库不一致，脚本会先恢复该文件再拉取。`SITE_ROLLOUT` 为空时，现有应用仍走旧生成路径。
+- `compose.prod.yaml`：包含 `backend` / `frontend` / `db-migrate` / `postgres-rag` / `nginx` 等完整编排，适合生产或自建环境部署。生产站点入口绑在宿主机 `127.0.0.1:18090`，因为这台服务器的 `8090` 已被 1Panel 占用。公网预览走 `https://sites.davidcwq.online`。`scripts/deploy-prod.sh` 会创建 `tmp/site_data`、`tmp/site_worker`，并在未另行指定时启用 `COMPOSE_PROFILES=site`。CD 用 `bash` 调用这个脚本；如果服务器上只是执行权限和仓库不一致，脚本会先恢复该文件再拉取。`SITE_ROLLOUT` 为空时，现有应用仍走旧生成路径。
 - `SPRING_PROFILES_ACTIVE=prod`：在生产中启用 `application-prod.yml`，覆盖数据源、Redis、RAG 等配置。
 
 更多部署细节请参考：
