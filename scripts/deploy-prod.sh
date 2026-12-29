@@ -45,6 +45,10 @@ if ! bash "${PROJECT_DIR}/scripts/ssl-certbot.sh" issue-or-renew; then
   echo "[deploy] TLS issue/renew failed; nginx will keep the previous or placeholder cert"
 fi
 
+# git pull 会换掉单文件挂载的 inode。只 reload 时，容器仍读着旧的 nginx 配置。
+echo "[deploy] recreating nginx so the replaced config file is mounted..."
+docker compose -f "${COMPOSE_FILE}" up -d --force-recreate --no-deps nginx
+
 echo "[deploy] reloading nginx to pick up certificates..."
 if ! bash "${PROJECT_DIR}/scripts/ssl-certbot.sh" reload; then
   echo "[deploy] nginx reload skipped"
