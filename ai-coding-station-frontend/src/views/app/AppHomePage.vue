@@ -26,8 +26,11 @@ const loginUserStore = useLoginUserStore()
 
 const promptText = ref('')
 const creating = ref(false)
-/** 创建时写入应用，后续对话由后端按该字段选择 HTML / 多文件解析与落盘 */
-const createCodeGenType = ref<CodeGenTypeValue>(CODE_GEN_HTML)
+/** 默认不选中，创建走单页。点选后确认只用多文件。 */
+const multiFileOn = ref(false)
+const createCodeGenType = computed<CodeGenTypeValue>(() =>
+  multiFileOn.value ? CODE_GEN_MULTI_FILE : CODE_GEN_HTML,
+)
 const reasoningOn = useReasoningPreference()
 const exampleIndex = ref(0)
 const currentExample = computed(() => rotatingAt(exampleIndex.value))
@@ -57,7 +60,10 @@ const isLoggedIn = computed(() => loginUserStore.isLoggedIn)
 
 const applySuggestion = (example: SiteExample) => {
   promptText.value = example.prompt
-  createCodeGenType.value = CODE_GEN_MULTI_FILE
+}
+
+const toggleMultiFile = () => {
+  multiFileOn.value = !multiFileOn.value
 }
 
 const onComposerEnter = (e: Event) => {
@@ -74,7 +80,6 @@ const onCreate = async () => {
   const t = promptToCreate(promptText.value, currentExample.value)
   if (!typed) {
     promptText.value = t
-    createCodeGenType.value = CODE_GEN_MULTI_FILE
   }
   if (!isLoggedIn.value) {
     message.info('请先登录')
@@ -134,7 +139,6 @@ onBeforeUnmount(stopExamples)
             v-model:value="promptText"
             :rows="5"
             class="app-home__textarea"
-            :placeholder="composerPlaceholder"
             :aria-label="composerPlaceholder"
             :disabled="creating"
             @press-enter="onComposerEnter"
@@ -146,30 +150,16 @@ onBeforeUnmount(stopExamples)
         <div class="app-home__composer-bar">
           <div class="app-home__composer-left">
             <button type="button" class="composer-chip" disabled title="上传即将开放">上传</button>
-            <div class="composer-switch" role="radiogroup" aria-label="生成方式">
-              <button
-                type="button"
-                class="composer-chip"
-                :class="{ 'composer-chip--on': createCodeGenType === CODE_GEN_HTML }"
-                role="radio"
-                :aria-checked="createCodeGenType === CODE_GEN_HTML"
-                :disabled="creating"
-                @click="createCodeGenType = CODE_GEN_HTML"
-              >
-                单页
-              </button>
-              <button
-                type="button"
-                class="composer-chip"
-                :class="{ 'composer-chip--on': createCodeGenType === CODE_GEN_MULTI_FILE }"
-                role="radio"
-                :aria-checked="createCodeGenType === CODE_GEN_MULTI_FILE"
-                :disabled="creating"
-                @click="createCodeGenType = CODE_GEN_MULTI_FILE"
-              >
-                多文件
-              </button>
-            </div>
+            <button
+              type="button"
+              class="composer-chip"
+              :class="{ 'composer-chip--on': multiFileOn }"
+              :aria-pressed="multiFileOn"
+              :disabled="creating"
+              @click="toggleMultiFile"
+            >
+              多文件
+            </button>
             <ReasoningToggle v-model="reasoningOn" :disabled="creating" />
           </div>
           <a-button type="primary" shape="circle" :loading="creating" class="app-home__send" @click="onCreate">
@@ -321,10 +311,6 @@ onBeforeUnmount(stopExamples)
   resize: none;
 }
 
-.app-home__textarea :deep(textarea::placeholder) {
-  color: transparent;
-}
-
 .app-home__ghost {
   position: absolute;
   inset: 4px 11px auto 11px;
@@ -370,12 +356,6 @@ onBeforeUnmount(stopExamples)
   gap: 8px;
   min-width: 0;
   flex: 1;
-}
-
-.composer-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .composer-chip {

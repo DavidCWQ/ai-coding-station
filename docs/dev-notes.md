@@ -175,10 +175,12 @@
 - `SITE_ROLLOUT` 留空时，现有应用继续走旧的生成和部署。代码上线不等于新流程已经对用户打开。
 - `sites.davidcwq.online` 的 DNS 已指向这台机器。证书和主站分开，Let's Encrypt 签在 `certbot/conf/live/sites.davidcwq.online`。在独立证书和 HTTPS 入口都可用之前，不要往 `SITE_ROLLOUT` 里填应用 ID。
 - 项目自己的 `nginx-proxy` 已经占用宿主机 80 和 443。给站点域名做 HTTPS 时，不要再让 1Panel 去抢 443。证书用 HTTP-01 时，80 上必须有这个域名的 `server_name`，并且 `/.well-known/acme-challenge/` 指到 certbot 的 webroot。
+- 旧部署地址 `/{deployKey}/` 会先问后端有没有新发布。这一跳必须把 `Host` 设成外部域名。上游名 `site_backend` 带下划线，Tomcat 会返回 400，Nginx 也就不会回落到原来的静态目录。
 - 公网 HTTPS 由 `nginx-proxy` 的 443 站点虚拟主机直接 `include site.conf`，不要从容器里再反代到宿主机 `127.0.0.1:18090`。容器访问自己是 `8090`。站点规则保留外部 `Host`，并去掉 `Cookie` 和 `Authorization`。`sites.davidcwq.online` 不要加入 `APP_CORS_ORIGINS`。根路径返回 404 是预期行为，主站页面不应出现在这个域名上。
 - Nginx 启动前证书文件必须存在。`ssl-certbot.sh ensure-placeholder` 会在站点证书缺失时先放一张占位证书。已有主站证书时，旧脚本只会 `renew`，不会给新域名单独申请。这次是先加上 80 的站点虚拟主机，再 `certbot certonly -d sites.davidcwq.online`，最后才加载 443。
 - 证书和 Nginx 如果先直接改在生产机上，服务器工作区会变脏。下一次生产部署 `git pull` 会因为未提交修改失败。同样的文件必须先进入 `main`。拉取前不要把服务器上的该文件改回旧版，否则站点 HTTPS 会掉。
 - 已经进入新流程的应用，清空 `SITE_ROLLOUT` 也不会退回旧的写入接口。灰度先用一个专门的测试应用，不要先拿精选应用试。
+- 生产 CORS 默认只允许 `APP_PUBLIC_BASE_URL`，也就是 `https://davidcwq.online`。手机浏览器常打开 `https://www.davidcwq.online`，页面能出来，登录和列表接口会返回 403。`www` 的 80 和 443 都转到主站，证书校验路径除外。
 
 ---
 
