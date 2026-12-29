@@ -48,9 +48,9 @@ const priorityFilterOptions = [
 ] as const
 
 const allColumns: TableColumnType<API.AppVO>[] = [
-  { title: 'ID', key: 'id', width: 100, ellipsis: true },
+  { title: 'ID', key: 'id', width: 168, ellipsis: true },
   { title: '应用名', dataIndex: 'appName', key: 'appName', ellipsis: true },
-  { title: '用户ID', key: 'userId', width: 120 },
+  { title: '用户ID', key: 'userId', width: 168, ellipsis: true },
   { title: '优先级', key: 'priority', width: 96 },
   { title: '修改时间', key: 'updateTime', width: 180 },
   { title: '操作', key: 'action', width: 220, fixed: 'right' },
@@ -168,6 +168,12 @@ const onTableChange: TableProps['onChange'] = (pag) => {
   void fetchData()
 }
 
+const onCardPageChange = (page: number, pageSize: number) => {
+  searchParams.pageNum = page
+  searchParams.pageSize = pageSize
+  void fetchData()
+}
+
 const goEdit = (id: string) => {
   void router.push(`/app/edit/${id}`)
 }
@@ -226,32 +232,49 @@ onMounted(() => {
         </a-form-item>
       </a-form>
 
-      <div class="app-manage__cards">
-        <article v-for="record in data" :key="idFromData(record.id)" class="app-manage__card">
-          <div class="app-manage__card-top">
-            <h3 class="app-manage__card-name">{{ record.appName || '未命名应用' }}</h3>
-            <a-tag :color="getPriorityInfo(record.priority).tag.color">
-              {{ getPriorityInfo(record.priority).tag.text }}
-            </a-tag>
+      <div class="app-manage__spin">
+        <a-spin :spinning="loading">
+          <div class="app-manage__cards">
+          <article v-for="record in data" :key="idFromData(record.id)" class="app-manage__card">
+            <div class="app-manage__card-top">
+              <h3 class="app-manage__card-name">{{ record.appName || '未命名应用' }}</h3>
+              <a-tag :color="getPriorityInfo(record.priority).tag.color">
+                {{ getPriorityInfo(record.priority).tag.text }}
+              </a-tag>
+            </div>
+            <p class="app-manage__card-meta">ID {{ idFromData(record.id) || '—' }}</p>
+            <p class="app-manage__card-meta">{{ fmt(record.updateTime || record.createTime) }}</p>
+            <p v-if="isAdmin" class="app-manage__card-meta">
+              用户 {{ record.userId != null ? String(record.userId) : '—' }}
+            </p>
+            <div class="app-manage__card-actions">
+              <a-button @click="goEdit(idFromData(record.id))">编辑</a-button>
+              <a-button
+                v-for="btn in getPriorityInfo(record.priority).buttons"
+                :key="btn.text"
+                :danger="btn.danger"
+                @click="setPriority(idFromData(record.id), btn.priority)"
+              >
+                {{ btn.text }}
+              </a-button>
+              <a-popconfirm title="确定删除？" @confirm="doDelete(idFromData(record.id))">
+                <a-button danger>删除</a-button>
+              </a-popconfirm>
+            </div>
+          </article>
+          <a-empty v-if="!loading && data.length === 0" description="没有应用" />
           </div>
-          <p class="app-manage__card-meta">{{ fmt(record.updateTime || record.createTime) }}</p>
-          <p v-if="isAdmin" class="app-manage__card-meta">用户 {{ record.userId != null ? String(record.userId) : '—' }}</p>
-          <div class="app-manage__card-actions">
-            <a-button @click="goEdit(idFromData(record.id))">编辑</a-button>
-            <a-button
-              v-for="btn in getPriorityInfo(record.priority).buttons"
-              :key="btn.text"
-              :danger="btn.danger"
-              @click="setPriority(idFromData(record.id), btn.priority)"
-            >
-              {{ btn.text }}
-            </a-button>
-            <a-popconfirm title="确定删除？" @confirm="doDelete(idFromData(record.id))">
-              <a-button danger>删除</a-button>
-            </a-popconfirm>
+          <div v-if="total > 0" class="app-manage__pager">
+            <a-pagination
+              :current="searchParams.pageNum"
+              :page-size="searchParams.pageSize"
+              :total="total"
+              :show-size-changer="true"
+              :show-total="(t: number) => `共 ${t} 条`"
+              @change="onCardPageChange"
+            />
           </div>
-        </article>
-        <a-empty v-if="!loading && data.length === 0" description="没有应用" />
+        </a-spin>
       </div>
 
       <a-table
@@ -261,7 +284,7 @@ onMounted(() => {
         :data-source="data"
         :loading="loading"
         :pagination="pagination"
-        :scroll="{ x: 960 }"
+        :scroll="{ x: 1100 }"
         @change="onTableChange"
       >
         <template #bodyCell="{ column, record }">
@@ -309,6 +332,9 @@ onMounted(() => {
 }
 
 .app-manage__search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 0;
   margin-bottom: 16px;
 }
 
@@ -324,8 +350,80 @@ onMounted(() => {
   width: 120px;
 }
 
-.app-manage__cards {
+.app-manage__spin {
   display: none;
+}
+
+.app-manage__card {
+  padding: 16px;
+  border: 1px solid rgba(15, 30, 60, 0.06);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 26px rgba(15, 30, 60, 0.06);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.28s ease;
+}
+
+@media (hover: hover) {
+  .app-manage__card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 36px rgba(15, 30, 60, 0.1);
+  }
+}
+
+.app-manage__card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.app-manage__card-name {
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.app-manage__card-meta {
+  margin: 6px 0 0;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+
+.app-manage__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.app-manage__card-actions :deep(.ant-btn) {
+  min-height: 36px;
+}
+
+@media (max-width: 1024px) {
+  .app-manage__table {
+    display: none;
+  }
+
+  .app-manage__spin {
+    display: block;
+  }
+
+  .app-manage__cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .app-manage__pager {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -353,53 +451,30 @@ onMounted(() => {
 
   .app-manage__submit {
     width: 100%;
-  }
-
-  .app-manage__table {
-    display: none;
+    min-height: 40px;
   }
 
   .app-manage__cards {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+    grid-template-columns: 1fr;
   }
 
+  .app-manage__pager {
+    justify-content: center;
+  }
+
+  .app-manage__pager :deep(.ant-pagination-options),
+  .app-manage__pager :deep(.ant-pagination-total-text) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .app-manage__card {
-    padding: 14px;
-    border: 1px solid rgba(5, 5, 5, 0.06);
-    border-radius: 12px;
-    background: #fafafa;
+    transition: none;
   }
 
-  .app-manage__card-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .app-manage__card-name {
-    margin: 0;
-    font-size: 16px;
-    line-height: 1.4;
-  }
-
-  .app-manage__card-meta {
-    margin: 6px 0 0;
-    color: rgba(0, 0, 0, 0.45);
-    font-size: 13px;
-  }
-
-  .app-manage__card-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-  }
-
-  .app-manage__card-actions :deep(.ant-btn) {
-    min-height: 36px;
+  .app-manage__card:hover {
+    transform: none;
   }
 }
 </style>

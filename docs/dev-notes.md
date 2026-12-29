@@ -149,3 +149,6 @@
 | 登录勾选、忘记密码入口 | `views/user/login.vue` |
 | 绑定邮箱 | `views/user/profile.vue` |
 | 基岩服 | [基岩服管理台复盘](./mc-bedrock-retrospective.md) |
+| 建站版本、搜索、配图和执行过程 | [建站工作流](./site-workflow.md) |
+
+生产机不要把站点预览绑到宿主机 `8090`，这个端口现在是 1Panel。Compose 使用 `127.0.0.1:18090`。`sites.davidcwq.online` 还要单独做 DNS、证书和反代，然后才能把应用写入 `SITE_ROLLOUT`。

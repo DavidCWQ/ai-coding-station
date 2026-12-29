@@ -2,6 +2,7 @@ package com.cwq.project_aicodingstation.chat.controller;
 
 import com.cwq.project_aicodingstation.ai.AICodeGeneratorServiceFactory;
 import com.cwq.project_aicodingstation.app.version.CodeVersionService;
+import com.cwq.project_aicodingstation.app.workflow.SiteAccess;
 import com.cwq.project_aicodingstation.chat.dto.ChatExportRequest;
 import com.cwq.project_aicodingstation.chat.dto.ChatHistoryAddRequest;
 import com.cwq.project_aicodingstation.chat.dto.ChatHistoryQueryRequest;
@@ -62,6 +63,9 @@ public class ChatController {
     @Resource
     private CodeVersionService codeVersionService;
 
+    @Resource
+    private SiteAccess siteAccess;
+
     /**
      * 按需获取登录用户：未登录时返回 null（用于匿名可读接口），其余异常继续抛出。
      */
@@ -83,6 +87,7 @@ public class ChatController {
     public BaseResponse<Long> addMessage(@RequestBody @Valid ChatHistoryAddRequest req,
                                          HttpServletRequest request) {
         UserLoginVO userVO = userService.getUserLoginVO(request);
+        siteAccess.requireLegacy(req.getAppId());
         return ResultUtils.success(chatHistoryService.addMessage(
                 req.getAppId(), req.getSessionId(), req.getMessage(), req.getMessageType(), userVO.getId(),
                 req.getReasoning()
@@ -159,6 +164,7 @@ public class ChatController {
     @PostMapping("/history/rewrite")
     public BaseResponse<String> rewrite(@RequestBody @Valid ChatRewriteRequest req, HttpServletRequest request) {
         UserLoginVO userVO = userService.getUserLoginVO(request);
+        siteAccess.requireLegacy(req.getAppId());
         String text = chatHistoryService.prepareRewrite(
                 req.getAppId(), req.getSessionId(), req.getUserMessageId(), req.getMessage(), userVO);
         aiCodeGeneratorServiceFactory.evict(req.getSessionId());

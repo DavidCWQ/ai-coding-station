@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750">
+  <title>山谷日出 · AI Coding Station · CC0-1.0</title>
+  <rect width="1200" height="750" fill="#f4d09d"/>
+  <circle cx="755" cy="258" r="148" fill="#fffae2"/>
+  <path fill="#bf9777" d="M0 341 262 165 415 357 575 264 710 389 973 145 1200 372V750H0Z"/>
+  <path fill="#faf4dc" d="m175 223 87-58 62 78-61-34-21 21-23-15Zm678 33 120-111 114 114-107-58-39 33-19-16Z"/>
+  <path fill="#689780" d="M0 241Q303 237 653 487Q938 293 1200 274V750H0Z"/>
+  <path fill="#366c64" d="M0 328Q394 436 519 537Q832 534 1200 353V750H0Z"/>
+  <path fill="#c4d9b5" d="M239 561Q459 514 1200 529V750H0Z"/>
+  <path fill="#194648" d="M0 450Q404 515 694 750H0ZM1200 547Q961 569 795 750H1200Z"/>
+  <path stroke="#fff6d8" stroke-width="7" stroke-linecap="round" d="M638 575h187m-104 33h141m-209 0h21m53 41h56"/>
+</svg>

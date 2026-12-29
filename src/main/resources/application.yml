@@ -89,7 +89,7 @@ langchain4j:
       base-url: https://api.deepseek.com
       # api-key: <Your API Key>
       model-name: deepseek-v4-flash
-      max-tokens: 32768
+      max-tokens: 65536
       log-requests: true
       log-responses: true
       response-format: json_object
@@ -98,7 +98,7 @@ langchain4j:
       base-url: https://api.deepseek.com
       # api-key: <Your API Key>
       model-name: deepseek-v4-flash
-      max-tokens: 32768
+      max-tokens: 65536
       # DeepSeek 默认会思考；不打开这项时 LangChain4j 会丢掉 reasoning_content
       return-thinking: true
       log-requests: true
@@ -132,6 +132,20 @@ rag:
     password: ${POSTGRES_RAG_PASSWORD:rag_secret}
     driver-class-name: org.postgresql.Driver
 
+# 新建站链路：留空不接收新任务，已迁移应用保留只读入口。可填逗号分隔应用 ID 或 *。
+site:
+  rollout: ${SITE_ROLLOUT:}
+  root: ${user.dir}/tmp/site_data
+  worker-dir: ${user.dir}/tmp/site_worker
+  worker-timeout-seconds: ${SITE_WORKER_TIMEOUT_SECONDS:165}
+  origin: ${SITE_ORIGIN:http://127.0.0.1:8090}
+  timeout-seconds: 420
+  concurrency: 3
+  # 多文件新建由主 agent 分工；关掉后退回单次生成
+  multi-agent-enabled: ${SITE_MULTI_AGENT_ENABLED:true}
+  # DeepSeek Search API，复用 chat-model 的 Key，按次计费。只在需要事实资料时调用
+  search-enabled: ${SITE_SEARCH_ENABLED:true}
+
 # ------------- App Module Config -------------
 # 应用模块配置：用户注册开关、部署目录、截图脚本等
 app:
@@ -140,7 +154,7 @@ app:
     # 设为 true  以开启新用户注册。
     registration-enabled: true
   deploy:
-    output-dir: ${user.dir}/tmp/code_output
+    output-dir: ${ai.code.output-dir}
     deploy-dir: ${user.dir}/tmp/code_deploy
     deploy-host: http://localhost:8088
   asset:

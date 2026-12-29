@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750">
+  <title>几何构成 · AI Coding Station · CC0-1.0</title>
+  <rect width="1200" height="750" fill="#efebe2"/>
+  <path d="M0 0h600v375H0Z" fill="#192834"/>
+  <path d="M0 375a300 300 0 0 1 600 0Z" fill="#6471da"/>
+  <path d="M600 0h600v375H600Z" fill="#deeb82"/>
+  <circle cx="900" cy="188" r="153" fill="#ff724c"/>
+  <path d="M0 375h600a300 300 0 0 1-600 0" fill="#ff724c"/>
+  <circle cx="300" cy="375" r="114" fill="#efebe2"/>
+  <path d="M600 375h600v375H600Z" fill="#6471da"/>
+  <path d="m600 750 300-375 300 375Z" fill="#192834"/>
+  <path d="M900 750V460" stroke="#deeb82" stroke-width="9"/>
+</svg>

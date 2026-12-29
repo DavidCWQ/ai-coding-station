@@ -1,6 +1,12 @@
 name: ai-coding-station
 
 services:
+  site-worker:
+    profiles: ["site"]
+    extends:
+      file: compose.site-worker.yaml
+      service: site-worker
+
   mysql:
     image: mysql:9.5.0
     container_name: mysql-db
@@ -41,8 +47,12 @@ services:
     container_name: nginx-proxy
     ports:
       - "8088:80"
+      - "127.0.0.1:8090:8090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./tmp/code_deploy:/usr/share/nginx/html
+      - ./nginx/site.conf:/etc/nginx/site.conf:ro
       - ./tmp/covers:/usr/share/nginx/static/covers
       - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
     restart: always

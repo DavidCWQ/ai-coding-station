@@ -10,6 +10,34 @@ permissions:
   contents: read
 
 jobs:
+  site-artifacts:
+    name: Static site compiler and isolated Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci --prefix scripts
+      - run: node --test --test-name-pattern='multi-file|reject malformed' scripts/site-build.test.js
+      - run: docker compose -f compose.prod.yaml --profile site config --quiet
+      - run: mkdir -p tmp/site_worker
+      - run: docker compose -f compose.site-worker.yaml up --build -d
+      - run: node --test scripts/site-container.test.js
+      - name: Verify cross-origin selection and static resource handling
+        run: >
+          docker compose -f compose.site-worker.yaml run --rm --no-deps -T
+          -v "$PWD/scripts/site-preview.test.js:/worker/site-preview.test.js:ro"
+          -v "$PWD/ai-coding-station-frontend/public/site-editor.js:/ai-coding-station-frontend/public/site-editor.js:ro"
+          --entrypoint node site-worker --test site-preview.test.js
+      - if: failure()
+        run: docker compose -f compose.site-worker.yaml logs
+      - if: always()
+        run: docker compose -f compose.site-worker.yaml down
+
   backend-tests:
     name: Backend Unit and Integration Tests
     runs-on: ubuntu-latest
@@ -26,6 +54,13 @@ jobs:
 
       - name: Ensure Maven wrapper executable
         run: chmod +x mvnw
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci --prefix scripts
 
       - name: Run Maven verify with coverage gate (CI-safe tests)
         run: >

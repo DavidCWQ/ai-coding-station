@@ -19,6 +19,7 @@ import com.cwq.project_aicodingstation.app.dto.*;
 import com.cwq.project_aicodingstation.app.entity.App;
 import com.cwq.project_aicodingstation.app.mapper.AppMapper;
 import com.cwq.project_aicodingstation.app.service.AppService;
+import com.cwq.project_aicodingstation.app.service.AppTitles;
 import com.cwq.project_aicodingstation.app.vo.AppVO;
 import com.cwq.project_aicodingstation.chat.service.ChatHistoryService;
 import com.cwq.project_aicodingstation.chat.service.ChatSessionService;
@@ -146,7 +147,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         app.setUserId(userVO.getId());
         boolean namedByPrompt = StrUtil.isBlank(req.getAppName());
         if (namedByPrompt) {
-            app.setAppName(initPrompt.substring(0, Math.min(initPrompt.length(), 20)));
+            app.setAppName(AppTitles.placeholder(initPrompt));
         }
         app.setCodeGenType(CodeGenTypeEnum.HTML.getValue());
         if (StrUtil.isNotBlank(req.getCodeGenType())
@@ -181,7 +182,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         Thread.startVirtualThread(() -> {
             try {
                 AppTitleResult result = appTitleService.suggest(initPrompt);
-                String title = cleanAppTitle(result == null ? null : result.getTitle());
+                String title = AppTitles.generated(result == null ? null : result.getTitle());
                 if (StrUtil.isBlank(title) || title.equals(placeholder)) {
                     return;
                 }
@@ -198,23 +199,6 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
                 log.warn("应用标题生成失败, appId={}: {}", appId, e.getMessage());
             }
         });
-    }
-
-    private static String cleanAppTitle(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        String title = raw.trim();
-        int lineBreak = title.indexOf('\n');
-        if (lineBreak >= 0) {
-            title = title.substring(0, lineBreak).trim();
-        }
-        title = title.replaceAll("^[\"'「」『』]+|[\"'「」『』。！？!?，,]+$", "");
-        title = title.replaceAll("\\s+", "");
-        if (title.length() > 12) {
-            title = title.substring(0, 12);
-        }
-        return title;
     }
 
     @Override
@@ -515,6 +499,12 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Override
     public Flux<StreamChunk> chatToGenCode(Long appId, Long sessionId, String message, UserLoginVO userVO) {
+        return chatToGenCode(appId, sessionId, message, userVO, false);
+    }
+
+    @Override
+    public Flux<StreamChunk> chatToGenCode(Long appId, Long sessionId, String message, UserLoginVO userVO,
+                                           boolean reasoning) {
 
         BusinessAssert.notNull(appId, ErrorCode.PARAMS_MISSING, "应用ID不能为空");
         BusinessAssert.notBlank(message, ErrorCode.PARAMS_MISSING, "消息不能为空");
@@ -534,7 +524,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
                 message,
                 codeGenTypeEnum,
                 appId,
-                sessionId
+                sessionId,
+                reasoning
         );
     }
 

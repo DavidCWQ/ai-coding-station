@@ -3,6 +3,7 @@ package com.cwq.project_aicodingstation.ai;
 import com.cwq.project_aicodingstation.chat.service.ChatHistoryService;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.cwq.project_aicodingstation.ai.utils.DeepSeekThinking;
 import dev.langchain4j.community.store.memory.chat.redis.RedisChatMemoryStore;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
@@ -31,10 +32,12 @@ public class AICodeGeneratorServiceFactory {
     @Resource
     private RedisChatMemoryStore redisChatMemoryStore;
 
+    private record ServiceKey(long sessionId, boolean reasoning) {}
+
     /**
-     * 本地缓存 (key = sessionId)
+     * 本地缓存。思考开关不同时分开缓存，避免沿用上一次请求的模型参数。
      */
-    private final Cache<Long, AICodeGeneratorService> serviceCache =
+    private final Cache<ServiceKey, AICodeGeneratorService> serviceCache =
             Caffeine.newBuilder()
                     .maximumSize(1000)
                     .expireAfterWrite(Duration.ofMinutes(30))
@@ -44,7 +47,9 @@ public class AICodeGeneratorServiceFactory {
     /**
      * 创建 Service Core
      */
-    private AICodeGeneratorService createService(Long sessionId) {
+    private AICodeGeneratorService createService(ServiceKey key) {
+        Long sessionId = key.sessionId();
+        boolean reasoning = key.reasoning();
 
         log.info("Creating AI Service, sessionId={}", sessionId);
 
@@ -63,6 +68,7 @@ public class AICodeGeneratorServiceFactory {
                 .chatModel(myChatModel)
                 .streamingChatModel(myStreamingChatModel)
                 .chatMemory(chatMemory)
+                .chatRequestTransformer(request -> DeepSeekThinking.apply(request, reasoning))
                 .build();
     }
 
@@ -73,7 +79,11 @@ public class AICodeGeneratorServiceFactory {
      * </p>
      */
     public AICodeGeneratorService getAICodeGeneratorService(Long sessionId) {
-        return serviceCache.get(sessionId, this::createService);
+        return getAICodeGeneratorService(sessionId, false);
+    }
+
+    public AICodeGeneratorService getAICodeGeneratorService(Long sessionId, boolean reasoning) {
+        return serviceCache.get(new ServiceKey(sessionId, reasoning), this::createService);
     }
 
     /**
@@ -83,7 +93,14 @@ public class AICodeGeneratorServiceFactory {
         if (sessionId == null) {
             return;
         }
-        serviceCache.invalidate(sessionId);
+        serviceCache.invalidate(new ServiceKey(sessionId, false));
+        serviceCache.invalidate(new ServiceKey(sessionId, true));
+    }
+
+    /** V2 reconstructs context from the selected version, never from stale v1 turns. */
+    public void invalidateCommittedSession(Long sessionId) {
+        evict(sessionId);
+        redisChatMemoryStore.deleteMessages("session:" + sessionId);
     }
 
     @Bean // 默认提供一个 Bean

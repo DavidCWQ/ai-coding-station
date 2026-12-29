@@ -162,14 +162,39 @@ const onViewWork = () => {
 
 <style scoped>
 .app-card {
-  border-radius: 12px;
-  overflow: hidden;
+  border-radius: 16px;
+  overflow: visible;
   cursor: pointer;
   height: 100%;
+  border: 1px solid rgba(15, 30, 60, 0.06);
+  box-shadow: 0 10px 28px rgba(15, 30, 60, 0.06);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.28s ease;
 }
 
 .app-card :deep(.ant-card-body) {
   padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+@media (hover: hover) {
+  .app-card:hover,
+  .app-card.ant-card-hoverable:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 42px rgba(15, 30, 60, 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-card {
+    transition: none;
+  }
+
+  .app-card:hover {
+    transform: none;
+  }
 }
 
 .app-card__thumb {

@@ -17,7 +17,7 @@ import { BulbOutlined, HeartOutlined, TeamOutlined } from '@ant-design/icons-vue
         <h2 id="about-mission" class="about__heading">我们在做什么</h2>
         <p class="about__text">
           AI Coding Station 面向个人创作者、小团队与技术爱好者：
-          在 <strong>应用工坊</strong> 里，用对话快速生成网页应用，并支持编辑、图片上传与一键部署，让原型从「能看」走到「能用、能分享」。
+          在 <strong>应用工坊</strong> 里，用对话快速生成可部署的网站，并支持按版本修改、查看执行过程、补充图片和确认后发布，让原型从「能看」走到「能用、能分享」。
         </p>
         <p class="about__text">
           本站以「AI 应用开发测试记录台」为核心定位，是可持续迭代的工程实验场，也会逐步作为个人技术博客，分享学习笔记与开源项目经验。
@@ -33,22 +33,28 @@ import { BulbOutlined, HeartOutlined, TeamOutlined } from '@ant-design/icons-vue
             <div class="about__value-icon" aria-hidden="true">
               <BulbOutlined />
             </div>
-            <h3 class="about__value-title">简约不简单</h3>
-            <p class="about__value-desc">默认界面克制，关键能力一步可达；复杂能力藏在需要时出现。</p>
+            <div class="about__value-copy">
+              <h3 class="about__value-title">简约不简单</h3>
+              <p class="about__value-desc">默认界面克制，关键能力一步可达；复杂能力藏在需要时出现。</p>
+            </div>
           </li>
           <li class="about__value-card">
             <div class="about__value-icon" aria-hidden="true">
               <TeamOutlined />
             </div>
-            <h3 class="about__value-title">面向真实场景</h3>
-            <p class="about__value-desc">功能围绕「创建—部署—使用」闭环迭代，并持续扩展垂直场景。</p>
+            <div class="about__value-copy">
+              <h3 class="about__value-title">面向真实场景</h3>
+              <p class="about__value-desc">功能围绕「创建—部署—使用」闭环迭代，并持续扩展垂直场景。</p>
+            </div>
           </li>
           <li class="about__value-card">
             <div class="about__value-icon" aria-hidden="true">
               <HeartOutlined />
             </div>
-            <h3 class="about__value-title">长期主义</h3>
-            <p class="about__value-desc">财税助理、「问道」等方向正在规划中，欢迎继续关注本站迭代。</p>
+            <div class="about__value-copy">
+              <h3 class="about__value-title">长期主义</h3>
+              <p class="about__value-desc">财税助理、「问道」等方向正在规划中，欢迎继续关注本站迭代。</p>
+            </div>
           </li>
         </ul>
       </section>
@@ -181,7 +187,25 @@ import { BulbOutlined, HeartOutlined, TeamOutlined } from '@ant-design/icons-vue
   padding: 18px 20px;
   border-radius: var(--about-radius);
   border: 1px solid var(--about-border);
-  background: #fafbff;
+  background: #fff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.05);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.28s ease,
+    border-color 0.28s ease;
+}
+
+@media (hover: hover) {
+  .about__value-card:hover,
+  .about__soon-item:hover {
+    transform: translateY(-4px);
+    border-color: rgba(37, 99, 235, 0.18);
+    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
+  }
+}
+
+.about__value-copy {
+  min-width: 0;
 }
 
 .about__value-icon {
@@ -235,9 +259,36 @@ import { BulbOutlined, HeartOutlined, TeamOutlined } from '@ant-design/icons-vue
   gap: 12px;
   flex-wrap: wrap;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
   border: 1px solid var(--about-border);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.04);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.28s ease,
+    border-color 0.28s ease;
+}
+
+@media (max-width: 768px) {
+  .about__hero {
+    padding: 4px 0 24px;
+  }
+
+  .about__value-card {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about__value-card,
+  .about__soon-item {
+    transition: none;
+  }
+
+  .about__value-card:hover,
+  .about__soon-item:hover {
+    transform: none;
+  }
 }
 
 .about__soon-name {

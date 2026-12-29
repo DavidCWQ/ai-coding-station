@@ -1,6 +1,7 @@
 package com.cwq.project_aicodingstation.chat.controller;
 
 import com.cwq.project_aicodingstation.chat.dto.ChatHistoryAddRequest;
+import com.cwq.project_aicodingstation.app.workflow.SiteAccess;
 import com.cwq.project_aicodingstation.chat.dto.ChatSessionAddRequest;
 import com.cwq.project_aicodingstation.chat.service.ChatHistoryService;
 import com.cwq.project_aicodingstation.chat.service.ChatSessionService;
@@ -38,6 +39,7 @@ class ChatControllerWebMvcTest {
         objectMapper = new ObjectMapper();
 
         ChatController controller = new ChatController();
+        ReflectionTestUtils.setField(controller, "siteAccess", mock(SiteAccess.class));
         ReflectionTestUtils.setField(controller, "chatHistoryService", chatHistoryService);
         ReflectionTestUtils.setField(controller, "chatSessionService", chatSessionService);
         ReflectionTestUtils.setField(controller, "userService", userService);

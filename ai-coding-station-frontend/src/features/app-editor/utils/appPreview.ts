@@ -1,4 +1,14 @@
 import { getStaticPreviewIndexUrl, getStaticPreviewUrl } from '@/config/env'
+import type { SiteResult, SiteVersion } from '@/api/siteWorkflow'
+
+/** 同一任务可由流或刷新后的状态查询返回；仅追加已提交且带预览的版本。 */
+export function appendCommittedVersion(versions: SiteVersion[], result: SiteResult): number {
+  const { messageId, previewUrl, baseMessageId } = result
+  if (result.status !== 'SUCCEEDED' || !messageId || !previewUrl) return -1
+  const existing = versions.findIndex(version => version.messageId === messageId)
+  if (existing >= 0) return existing
+  return versions.push({ messageId, previewUrl, baseMessageId }) - 1
+}
 
 /**
  * 生成代码预览 (与后端 StaticResourceController `/api/static/**` 一致)

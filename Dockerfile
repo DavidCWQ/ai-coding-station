@@ -25,7 +25,7 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY scripts/package.json scripts/package-lock.json scripts/screenshot.js /app/scripts/
+COPY scripts/package.json scripts/package-lock.json /app/scripts/
 
 # 预置 Playwright 浏览器缓存：
 # 如果存在 docker/ms-playwright/，会被复制到 /root/.cache/ms-playwright，
@@ -40,6 +40,8 @@ RUN --mount=type=cache,target=/root/.cache/ms-playwright,id=playwright-browsers 
     npm ci \
     && npx playwright install-deps chromium \
     && npx playwright install chromium
+COPY scripts/screenshot.js scripts/build-site.js scripts/site-files.js /app/scripts/
+RUN node -e "require('./build-site');require('esbuild').transformSync('let ready = true')"
 
 WORKDIR /app
 COPY --from=build /build/target/*.jar /app/app.jar

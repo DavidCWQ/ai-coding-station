@@ -51,7 +51,7 @@ public class AppAssetServiceImpl implements AppAssetService {
     private static final int MAX_IMAGE_HEIGHT = 1920;
     private static final float MIN_JPEG_QUALITY = 0.55f;
 
-    private record PreparedImage(byte[] bytes, String ext) {
+    public record PreparedImage(byte[] bytes, String ext) {
     }
 
     @Resource
@@ -110,6 +110,11 @@ public class AppAssetServiceImpl implements AppAssetService {
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "读取上传图片失败");
         }
+        return prepareImage(originalBytes, ext, appAssetConfig);
+    }
+
+    /** 上传和候选素材共用压缩策略；调用方先验证来源、类型和解码尺寸。 */
+    public static PreparedImage prepareImage(byte[] originalBytes, String ext, AppAssetConfig appAssetConfig) {
         long preferredSize = appAssetConfig.getPreferredImageSizeBytes();
         if (originalBytes.length <= preferredSize) {
             return new PreparedImage(originalBytes, ext);
@@ -119,17 +124,17 @@ public class AppAssetServiceImpl implements AppAssetService {
         BusinessAssert.requireTrue(canAttemptCompression(ext),
                 ErrorCode.PARAMS_ERROR, "该图片格式暂不支持自动压缩，请将图片控制在 2MB 以内");
 
-        byte[] compressed = tryCompressToPreferredSize(originalBytes, preferredSize);
+        byte[] compressed = tryCompressToPreferredSize(originalBytes, preferredSize, appAssetConfig.getJpegCompressionQuality());
         BusinessAssert.requireTrue(compressed.length <= preferredSize,
                 ErrorCode.PARAMS_ERROR, "图片压缩后仍超过 2MB，请上传更小图片");
         return new PreparedImage(compressed, "jpg");
     }
 
-    private boolean canAttemptCompression(String ext) {
+    private static boolean canAttemptCompression(String ext) {
         return "jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext) || "webp".equals(ext);
     }
 
-    private byte[] tryCompressToPreferredSize(byte[] originalBytes, long preferredSize) {
+    private static byte[] tryCompressToPreferredSize(byte[] originalBytes, long preferredSize, float jpegQuality) {
         BufferedImage source;
         try {
             source = ImageIO.read(new ByteArrayInputStream(originalBytes));
@@ -139,7 +144,7 @@ public class AppAssetServiceImpl implements AppAssetService {
         BusinessAssert.notNull(source, ErrorCode.PARAMS_ERROR, "图片解析失败，无法自动压缩");
 
         BufferedImage normalized = normalizeImage(source);
-        float quality = Math.max(MIN_JPEG_QUALITY, appAssetConfig.getJpegCompressionQuality());
+        float quality = Math.max(MIN_JPEG_QUALITY, jpegQuality);
         byte[] compressed = encodeJpeg(normalized, quality);
         if (compressed.length <= preferredSize) {
             return compressed;
@@ -159,7 +164,7 @@ public class AppAssetServiceImpl implements AppAssetService {
         return compressed;
     }
 
-    private BufferedImage normalizeImage(BufferedImage source) {
+    private static BufferedImage normalizeImage(BufferedImage source) {
         int width = source.getWidth();
         int height = source.getHeight();
         double ratio = Math.min((double) MAX_IMAGE_WIDTH / width, (double) MAX_IMAGE_HEIGHT / height);
@@ -182,7 +187,7 @@ public class AppAssetServiceImpl implements AppAssetService {
         return rgb;
     }
 
-    private BufferedImage resizeImage(BufferedImage source, int width, int height) {
+    private static BufferedImage resizeImage(BufferedImage source, int width, int height) {
         BufferedImage resized = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = resized.createGraphics();
         try {
@@ -195,7 +200,7 @@ public class AppAssetServiceImpl implements AppAssetService {
         return resized;
     }
 
-    private byte[] encodeJpeg(BufferedImage image, float quality) {
+    private static byte[] encodeJpeg(BufferedImage image, float quality) {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ImageOutputStream ios = ImageIO.createImageOutputStream(baos)) {
@@ -327,10 +332,14 @@ public class AppAssetServiceImpl implements AppAssetService {
             count.incrementAndGet();
             totalBytes.addAndGet(file.length());
         });
-        BusinessAssert.requireTrue(count.get() < appAssetConfig.getMaxImageCountPerApp(),
+        checkImageQuota(appAssetConfig, count.get(), totalBytes.get(), incomingBytes);
+    }
+
+    public static void checkImageQuota(AppAssetConfig appAssetConfig, int count, long totalBytes, long incomingBytes) {
+        BusinessAssert.requireTrue(count < appAssetConfig.getMaxImageCountPerApp(),
                 ErrorCode.BUSINESS_ERROR, "图片数量超过单应用上限");
         BusinessAssert.requireTrue(
-                totalBytes.get() + incomingBytes <= appAssetConfig.getMaxTotalImageSizeBytesPerApp(),
+                incomingBytes <= appAssetConfig.getMaxTotalImageSizeBytesPerApp() - totalBytes,
                 ErrorCode.BUSINESS_ERROR,
                 "图片总大小超过单应用上限"
         );

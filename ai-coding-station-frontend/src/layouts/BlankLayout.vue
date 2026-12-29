@@ -14,7 +14,8 @@ const hideFooter = computed(() => route.meta?.hideFooter === true)
   <div class="blank-layout">
     <GlobalHeader v-if="showHeader" />
     <div class="blank-layout__main">
-      <router-view />
+      <!-- 每个应用独立持有流、会话、版本与发布确认，切换时销毁旧实例。 -->
+      <router-view :key="route.name === 'app-detail' ? String(route.params.appId) : undefined" />
     </div>
     <GlobalFooter v-if="!hideFooter" />
   </div>

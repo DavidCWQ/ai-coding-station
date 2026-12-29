@@ -1,5 +1,6 @@
 package com.cwq.project_aicodingstation.app.controller;
 
+import com.cwq.project_aicodingstation.app.workflow.SiteAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -11,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -22,10 +25,12 @@ class StaticResourceControllerTest {
     Path previewRoot;
 
     private MockMvc mockMvc;
+    private final SiteAccess access = mock(SiteAccess.class);
 
     @BeforeEach
     void setUp() {
         StaticResourceController controller = new StaticResourceController();
+        ReflectionTestUtils.setField(controller, "siteAccess", access);
         ReflectionTestUtils.setField(controller, "previewRootDir", previewRoot.toString());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
@@ -57,6 +62,8 @@ class StaticResourceControllerTest {
         mockMvc.perform(get("/static/html_1/.versions/9/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("<h1>v9</h1>"));
+        when(access.managed(1L)).thenReturn(true);
+        mockMvc.perform(get("/static/html_1/.versions/9/index.html")).andExpect(status().isNotFound());
     }
 
     @Test

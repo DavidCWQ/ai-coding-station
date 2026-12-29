@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import MarkdownIt from 'markdown-it'
+import { createChatMarkdown } from '@/features/chat/chatMarkdown'
 import hljs from 'highlight.js/lib/core'
 import xml from 'highlight.js/lib/languages/xml'
 import css from 'highlight.js/lib/languages/css'
@@ -67,7 +67,7 @@ function renderCodeBlock(input: string, codeInnerHtml: string, lang: string): st
 }
 
 function createMarkdown(allowHtml: boolean) {
-  const instance = new MarkdownIt({
+  const instance = createChatMarkdown({
     html: allowHtml,
     linkify: true,
     typographer: true,

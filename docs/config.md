@@ -177,7 +177,23 @@ docker compose -f compose.yaml up -d mysql redis nginx postgres-rag
 
 ---
 
-### 6. 总结
+### 6. 建站工作流
+
+完整步骤见 [`site-workflow.md`](./site-workflow.md)。这里只列运行开关：
+
+- `SITE_ROLLOUT`：允许进入新流程的应用 ID，逗号分隔。`*` 表示全部。留空则新请求仍走旧生成路径。已经迁移的应用不会因为清空该值而回到旧写接口。
+- `SITE_ORIGIN`：预览和已发布站点的独立来源。本地默认 `http://127.0.0.1:8090`，生产默认 `https://sites.davidcwq.online`。这个来源不能加入 `APP_CORS_ORIGINS`。
+- `SITE_MULTI_AGENT_ENABLED`：多文件新建是否由主 agent 分工。默认 `true`。
+- `SITE_SEARCH_ENABLED`：是否允许 DeepSeek 搜索。默认 `true`，复用 `DEEPSEEK_API_KEY`，搜索按次另计费。
+- `SITE_PIXABAY_API_KEY`：填写后启用 Pixabay。本地写在 `application-local.yml`，生产写在服务器 `.env`。
+- `SITE_WORKER_TIMEOUT_SECONDS`：等待单个浏览器任务的时间，默认 165。
+- 生产 Compose 把站点 Nginx 映射到宿主机 `127.0.0.1:18090`。容器内仍是 8090。公网不要直接暴露这个端口。
+
+Pexels 默认关闭。只有确认缓存、署名、公开发布和源码下载都允许后，才同时设置 `SITE_PEXELS_ENABLED`、`SITE_PEXELS_RIGHTS_VERIFIED` 和 `SITE_PEXELS_API_KEY`。
+
+---
+
+### 7. 总结
 
 - 主 README 更关注「项目是什么、能做什么、怎么快速跑起来」；
 - 本文件和 `docs/README.md` 则详细记录各类配置项与运行细节，方便二次开发和长期维护；
