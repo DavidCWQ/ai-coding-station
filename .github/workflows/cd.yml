@@ -41,5 +41,5 @@ jobs:
               exit 1
             fi
             cd "$PROJECT_DIR"
-            chmod +x scripts/deploy-prod.sh
-            ./scripts/deploy-prod.sh
+            # 用 bash 调用，避免 chmod 改掉文件权限后 git pull 拒绝更新这个脚本。
+            bash scripts/deploy-prod.sh

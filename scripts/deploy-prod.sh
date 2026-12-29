@@ -11,6 +11,12 @@ echo "[deploy] compose file: ${COMPOSE_FILE}"
 
 cd "${PROJECT_DIR}"
 
+# 旧的 CD 会在拉取前 chmod +x。只改了执行权限时，git pull 会拒绝覆盖这个文件。
+if ! git diff --quiet -- scripts/deploy-prod.sh && [[ -z "$(git diff --numstat -- scripts/deploy-prod.sh)" ]]; then
+  echo "[deploy] clearing executable-bit drift on scripts/deploy-prod.sh"
+  git checkout -- scripts/deploy-prod.sh
+fi
+
 echo "[deploy] syncing latest code..."
 git fetch origin "${BRANCH}"
 git checkout "${BRANCH}"
