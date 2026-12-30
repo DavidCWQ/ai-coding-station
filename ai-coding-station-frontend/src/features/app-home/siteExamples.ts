@@ -55,7 +55,7 @@ export function rotatingAt(index: number): SiteExample {
 }
 
 export function placeholderFor(example: SiteExample) {
-  return `使用 AI Coding 高效创建一个可部署的网站，比如：${example.title} ……`
+  return `使用 AI Coding 高效创建一个可部署的网站、幻灯片，比如：${example.title} ……`
 }
 
 /** 有输入就用输入；空输入回车时用当前轮换到的示例。 */

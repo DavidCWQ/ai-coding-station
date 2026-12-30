@@ -13,7 +13,7 @@ describe('应用工坊示例', () => {
 
   it('占位文案带上当前示例，空输入回车创建这条示例', () => {
     const current = rotatingExamples[0]!
-    expect(placeholderFor(current)).toBe('使用 AI Coding 高效创建一个可部署的网站，比如：社区花店 ……')
+    expect(placeholderFor(current)).toBe('使用 AI Coding 高效创建一个可部署的网站、幻灯片，比如：社区花店 ……')
     expect(promptToCreate('   ', current)).toBe(current.prompt)
     expect(promptToCreate(' 做一家面包店 ', current)).toBe('做一家面包店')
   })
