@@ -119,14 +119,19 @@ public class SiteVersions {
 
     List<View> list(long appId, long sessionId) {
         return db.query("""
-                select h.id,v.base_id,v.storage_key,a.code_gen_type from chat_history h
+                select h.id,h.message,v.base_id,v.storage_key,a.code_gen_type from chat_history h
                 join app a on a.id=h.app_id left join site_version v on v.message_id=h.id
                 where h.app_id=? and h.session_id=? and h.message_type='ai' and h.is_deleted=0
                 order by h.create_time,h.id
                 """, (rs, i) -> {
             String key = rs.getString("storage_key");
             if (key == null) {
-                Path snapshot = CodeVersionFiles.snapshotDir(uploads(rs.getString("code_gen_type"), appId), rs.getLong("id"));
+                String type = rs.getString("code_gen_type");
+                long messageId = rs.getLong("id");
+                Path snapshot = CodeVersionFiles.snapshotDir(uploads(type, appId), messageId);
+                if (!CodeVersionFiles.hasIndex(snapshot)) {
+                    materializeLatest(appId, sessionId, type, messageId, rs.getString("message"));
+                }
                 if (!CodeVersionFiles.hasIndex(snapshot)) return null;
                 key = UUID.randomUUID().toString();
                 legacyLinks.put(key, snapshot);
@@ -155,13 +160,18 @@ public class SiteVersions {
         var current = find(appId, messageId);
         if (current.isPresent()) return current.get();
         access.requireWritable(appId);
-        Path snapshot = CodeVersionFiles.snapshotDir(uploads((String) rows.getFirst().get("code_gen_type"), appId), messageId);
+        String type = (String) rows.getFirst().get("code_gen_type");
+        Path snapshot = CodeVersionFiles.snapshotDir(uploads(type, appId), messageId);
+        if (!CodeVersionFiles.hasIndex(snapshot)) {
+            String message = db.queryForObject("select message from chat_history where id=?", String.class, messageId);
+            materializeLatest(appId, ownerSession, type, messageId, message);
+        }
         BusinessAssert.requireTrue(CodeVersionFiles.hasIndex(snapshot), ErrorCode.NOT_FOUND, "原始快照缺失，请先恢复对应版本");
         String key = UUID.randomUUID().toString();
         try {
             copy(snapshot, source(key));
             legacyImages.localize(source(key));
-            String digest = builder.build(source(key), dist(key));
+            String digest = builder.buildImported(source(key), dist(key));
             access.activate(appId);
             save(appId, ownerSession, messageId, null, null, new Candidate(key, digest, "[]", 1));
             return new Version(messageId, null, key, digest);
@@ -184,6 +194,32 @@ public class SiteVersions {
                 values(?,?,?,?,?,?,?,?,?,?)
                 """, messageId, appId, sessionId, base, runId, result.key(), result.digest(), result.assets(),
                 "{\"structure\":true,\"build\":true,\"smoke\":true,\"attempts\":" + result.attempts() + "}", "static-v1");
+    }
+
+    /** 最新一版缺快照时，把当前工作目录冻成这一版，再按快照导入。 */
+    private void materializeLatest(long appId, long sessionId, String type, long messageId, String message) {
+        if (!CodeVersionFiles.hasSavableCode(message) || !latestCode(sessionId, messageId)) return;
+        Path live = uploads(type, appId);
+        Path snapshot = CodeVersionFiles.snapshotDir(live, messageId);
+        if (!CodeVersionFiles.hasIndex(live) || CodeVersionFiles.hasIndex(snapshot)) return;
+        try {
+            CodeVersionFiles.replaceWithTreeExceptVersions(live, snapshot);
+        } catch (IOException e) {
+            log.warn("legacy snapshot materialize failed app={} message={}", appId, messageId, e);
+        }
+    }
+
+    private boolean latestCode(long sessionId, long messageId) {
+        var rows = db.query("""
+                select id, message from chat_history
+                where session_id=? and message_type='ai' and is_deleted=0
+                order by create_time, id
+                """, (rs, i) -> Map.entry(rs.getLong(1), rs.getString(2)), sessionId);
+        Long latest = null;
+        for (var row : rows) {
+            if (CodeVersionFiles.hasSavableCode(row.getValue())) latest = row.getKey();
+        }
+        return latest != null && latest.equals(messageId);
     }
 
     static void copy(Path from, Path to) throws IOException {

@@ -51,6 +51,30 @@ class SiteLegacyImagesTest {
     }
 
     @Test
+    void usesPlaceholderWhenDownloadFailsOrSourceIsEmpty() throws Exception {
+        Path source = Files.createDirectories(temp.resolve("broken"));
+        Files.writeString(source.resolve("index.html"), """
+                <html><body>
+                <img src="https://cdn.example/missing.jpg" alt="a">
+                <img src="" alt="modal">
+                <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'></svg>">
+                </body></html>
+                """);
+        var images = new SiteLegacyImages(uri -> {
+            throw new java.io.IOException("图片返回 HTTP 401");
+        });
+        images.localize(source);
+        String html = Files.readString(source.resolve("index.html"));
+        assertFalse(html.contains("https://cdn.example/missing.jpg"));
+        assertFalse(html.contains("src=\"\""));
+        assertFalse(html.contains("data:image"));
+        assertTrue(html.contains("imgs/legacy-"));
+        try (var files = Files.list(source.resolve("imgs"))) {
+            assertTrue(files.findAny().isPresent());
+        }
+    }
+
+    @Test
     void collectsImageAttributesAndKnownHosts() {
         var urls = SiteLegacyImages.candidates(Map.of("index.html", """
                 <img src="https://images.unsplash.com/photo-1">

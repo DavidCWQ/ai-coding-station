@@ -1256,7 +1256,7 @@ onBeforeUnmount(() => {
             </div>
             <ChatJump :show="showJump" @jump="pinAndScroll" />
             </div>
-            <div v-if="workflowError || readOnly || site.busy || site.error" class="app-detail__status" role="status">
+            <div v-if="workflowError || readOnly || site.busy || site.error" class="app-detail__status app-detail__status--chat" role="status">
               <template v-if="workflowError">
                 <span>{{ workflowError }}</span>
                 <a-button size="small" @click="initializeWorkflow">重新加载</a-button>
@@ -1500,6 +1500,11 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 
+.app-detail__status--chat {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
 .app-detail__trace {
   margin-inline-start: auto;
   padding: 0;
@@ -1596,6 +1601,11 @@ onBeforeUnmount(() => {
 
   .app-detail__chat :deep(.chat-input) {
     padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .app-detail__status--chat {
+    padding-left: 10px;
+    padding-right: 10px;
   }
 
   .app-detail__preview-title {

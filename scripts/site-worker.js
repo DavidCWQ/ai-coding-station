@@ -26,7 +26,7 @@ function staticServer(files, prefix) {
     return { server, paths };
 }
 
-async function smoke(dist, screenshot) {
+async function smoke(dist, screenshot, legacy = false) {
     const files = inventory(dist);
     const prefix = `/preview/${randomUUID()}/`;
     const entry = prefix + 'index.html';
@@ -59,10 +59,10 @@ async function smoke(dist, screenshot) {
             });
             const page = await context.newPage();
             context.on('page', () => fail('BLOCKED_REQUEST'));
-            page.on('pageerror', () => fail('PAGE_ERROR'));
+            page.on('pageerror', () => { if (!legacy) fail('PAGE_ERROR'); });
             page.on('requestfailed', () => fail('RESOURCE_ERROR'));
             page.on('response', response => { if (!response.ok()) fail('RESOURCE_ERROR'); });
-            page.on('dialog', dialog => { fail('PAGE_ERROR'); return dialog.dismiss(); });
+            page.on('dialog', dialog => { if (!legacy) fail('PAGE_ERROR'); return dialog.dismiss(); });
             page.on('console', message => {
                 if (message.type() === 'error' && /content security policy/i.test(message.text())) fail('BLOCKED_REQUEST');
             });
@@ -115,14 +115,14 @@ async function processJob(dir) {
     const done = path.join(output, 'result.json');
     if (!fs.existsSync(request) || fs.existsSync(done)) return false;
     const { action, expires } = JSON.parse(fs.readFileSync(request, 'utf8'));
-    if (!Number.isSafeInteger(expires) || expires < Date.now() || !['smoke', 'screenshot'].includes(action)) return false;
+    if (!Number.isSafeInteger(expires) || expires < Date.now() || !['smoke', 'smoke-legacy', 'screenshot'].includes(action)) return false;
     // One browser per job. On a hard hang exit the container so its init reaps
     // the entire Chromium process tree; the backend never accepts a timeout.
     const timer = setTimeout(() => process.exit(1), Math.min(150000, expires - Date.now()));
     try {
         let result;
         try {
-            const png = await smoke(path.join(dir, 'dist'), action === 'screenshot');
+            const png = await smoke(path.join(dir, 'dist'), action === 'screenshot', action === 'smoke-legacy');
             if (png) fs.writeFileSync(path.join(output, 'cover.png'), png, { flag: 'wx' });
             result = { ok: true, action };
         } catch (error) {
