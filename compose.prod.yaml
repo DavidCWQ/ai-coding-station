@@ -127,7 +127,7 @@ services:
       - "127.0.0.1:18090:8090"
     volumes:
       - ./tmp/code_deploy:/usr/share/nginx/html
-      - ./tmp/notes:/usr/share/nginx/notes:ro
+      - /root/blog-notes:/usr/share/nginx/notes:ro
       - ./tmp/site_data/versions:/srv/site-versions:ro
       - ./nginx/site.conf:/etc/nginx/site.conf:ro
       - ./tmp/covers:/usr/share/nginx/static/covers

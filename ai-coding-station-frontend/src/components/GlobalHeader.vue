@@ -126,10 +126,10 @@ onBeforeUnmount(() => {
 <template>
   <a-layout-header class="global-header">
     <div class="global-header__inner">
-      <RouterLink to="/project" class="global-header__brand" aria-label="Go Home">
+      <a href="/" class="global-header__brand" aria-label="返回个人主页">
         <img class="global-header__logo" src="@/assets/logo.svg" alt="logo" />
         <span class="global-header__title">AI Coding Station</span>
-      </RouterLink>
+      </a>
 
       <div class="global-header__menu">
         <a-menu
@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   min-width: 178px;
-  margin-left: 15px;
+  margin-left: 1px;
   color: rgba(0, 0, 0, 0.88);
   text-decoration: none;
 }
