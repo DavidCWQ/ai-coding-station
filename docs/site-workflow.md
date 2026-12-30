@@ -42,7 +42,7 @@
 - 在配置 `SITE_ROLLOUT` 前，先为专用站点域设置 DNS 和独立 TLS 入口。`sites.davidcwq.online` 的 HTTPS 由 `nginx-proxy` 终止，并使用与容器内 8090 相同的站点规则：保留外部 Host，不转发平台凭据，只开放预览和 `/s/{deployKey}/`。平台原证书不包含这个子域名，需要单独申请。证书文件不存在时，部署脚本会先放一张占位证书，避免 Nginx 无法启动。
 - 当前生产机的宿主机 `8090` 由 1Panel 占用。`compose.prod.yaml` 因此把站点 Nginx 只映射到 `127.0.0.1:18090`，供宿主机上的检查使用。公网 HTTPS 不经过这个端口。本地开发仍使用 `127.0.0.1:8090`。
 - `scripts/deploy-prod.sh` 会创建站点目录，并把 `tmp/site_worker` 交给 uid 1000。未设置 `COMPOSE_PROFILES` 时，部署脚本会启用 `site`，以便 `site-worker` 就绪。`SITE_ROLLOUT` 仍只从服务器 `.env` 读取；留空时现有应用继续走旧生成路径。生产 `db-migrate` 按文件名重放 SQL。多实例需共享 `site_data` 和任务目录、使用同一个 MySQL，单个任务目录只运行一个浏览器消费者。不要把 `site_data` 或 `site_worker` 整体挂到公开静态根。
-- 存量 `.versions/{messageId}` 只读。首次续改或发布时导入对应快照并重新构建；快照缺失、存在不支持的外链、无法通过校验时先修复原始素材或恢复备份，绝不使用可变工作目录替代。灰度撤回时清空 `SITE_ROLLOUT`，保留代码、数据库和站点域；已迁移应用只读，不能回退到旧写接口。
+- 存量 `.versions/{messageId}` 只读。首次续改或发布时导入对应快照并重新构建。快照里的 `http(s)` 图片会下载到该版本的 `imgs/`，页面改为引用本地文件。快照缺失、图片无法下载、仍有不支持的外链或无法通过校验时导入失败，绝不使用可变工作目录替代。灰度撤回时清空 `SITE_ROLLOUT`，保留代码、数据库和站点域；已迁移应用只读，不能回退到旧写接口。
 - 定期备份数据库和 `tmp/site_data/versions`，切勿单独删除已引用的目录。超过一天的无引用候选由定时任务回收。`site.timeout-seconds` 默认限制整轮 420 秒，`SITE_WORKER_TIMEOUT_SECONDS` 默认等待单个浏览器任务 165 秒（含排队），worker 执行硬上限 150 秒；重启遗留任务过期后标记失败，不会自动重复计费。
 
 ## 诊断与验收
