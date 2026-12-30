@@ -78,7 +78,7 @@ class SiteReleaseServiceTest {
             Files.writeString(Files.createDirectories(snapshot).resolve("index.html"), Long.toString(message));
         }
         Files.writeString(temp.resolve("legacy/html_1/index.html"), "not a version");
-        when(builder.build(any(), any())).thenAnswer(call -> {
+        when(builder.buildImported(any(), any())).thenAnswer(call -> {
             Path src = call.getArgument(0);
             Path dist = call.getArgument(1);
             Files.copy(src.resolve("index.html"), Files.createDirectories(dist).resolve("index.html"));
