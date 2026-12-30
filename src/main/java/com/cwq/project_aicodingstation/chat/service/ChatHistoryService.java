@@ -44,7 +44,7 @@ public interface ChatHistoryService extends IService<ChatHistory> {
 
     /**
      * 游标分页查询对话历史：默认最新一页；beforeMessageId 有值时向前加载更早消息。
-     * 结果按时间正序（旧 → 新），便于前端直接渲染。
+     * 结果按创建时间和消息 id 正序（旧 → 新），便于前端直接渲染。
      *
      * @param req    查询参数
      * @param userVO 登录用户

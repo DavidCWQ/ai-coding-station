@@ -14,6 +14,7 @@ import com.cwq.project_aicodingstation.agent.service.AgentChatSessionService;
 import com.cwq.project_aicodingstation.agent.vo.AgentChatMessageVO;
 import com.cwq.project_aicodingstation.app.constant.AppConstant;
 import com.cwq.project_aicodingstation.chat.enums.MessageTypeEnum;
+import com.cwq.project_aicodingstation.chat.history.ChatHistoryOrder;
 import com.cwq.project_aicodingstation.common.error.ErrorCode;
 import com.cwq.project_aicodingstation.common.utils.BusinessAssert;
 import com.cwq.project_aicodingstation.feedback.service.MessageFeedbackService;
@@ -31,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -113,9 +113,8 @@ public class AgentChatMessageServiceImpl extends ServiceImpl<AgentChatMessageMap
         }
 
         QueryWrapper qw = buildHistoryQuery(sessionId, anchor, pageSize, req.getBeforeCreateTime());
-        List<AgentChatMessage> rows = this.list(qw);
-        List<AgentChatMessage> ordered = new ArrayList<>(rows);
-        Collections.reverse(ordered);
+        List<AgentChatMessage> ordered = new ArrayList<>(this.list(qw));
+        ChatHistoryOrder.ascending(ordered, AgentChatMessage::getCreateTime, AgentChatMessage::getId);
         List<AgentChatMessageVO> vos = ordered.stream().map(this::toVO).collect(Collectors.toList());
         if (userVO.getId() != null && !vos.isEmpty()) {
             List<Long> ids = vos.stream().map(AgentChatMessageVO::getId).filter(id -> id != null).toList();
@@ -135,28 +134,29 @@ public class AgentChatMessageServiceImpl extends ServiceImpl<AgentChatMessageMap
         }
         QueryWrapper qw = QueryWrapper.create();
         qw.eq("session_id", sessionId);
-        qw.orderBy("create_time", false);
+        ChatHistoryOrder.newestFirst(qw);
         qw.limit(limit);
-        List<AgentChatMessage> rows = this.list(qw);
-        Collections.reverse(rows);
+        List<AgentChatMessage> rows = new ArrayList<>(this.list(qw));
+        ChatHistoryOrder.ascending(rows, AgentChatMessage::getCreateTime, AgentChatMessage::getId);
         return rows;
     }
 
     @Override
     public void loadChatHistoryToMemory(Long sessionId, MessageWindowChatMemory chatMemory, int maxCount) {
         try {
-            List<AgentChatMessage> historyList = this.list(
+            List<AgentChatMessage> historyList = new ArrayList<>(this.list(
                     QueryWrapper.create()
                             .eq(AgentChatMessage::getSessionId, sessionId)
                             .orderBy(AgentChatMessage::getCreateTime, false)
+                            .orderBy(AgentChatMessage::getId, false)
                             .limit(1, maxCount)
-            );
+            ));
 
             if (historyList.isEmpty()) {
                 return;
             }
 
-            Collections.reverse(historyList);
+            ChatHistoryOrder.ascending(historyList, AgentChatMessage::getCreateTime, AgentChatMessage::getId);
             chatMemory.clear();
             int count = 0;
             for (AgentChatMessage h : historyList) {
@@ -219,7 +219,7 @@ public class AgentChatMessageServiceImpl extends ServiceImpl<AgentChatMessageMap
             qw.lt("create_time", beforeCreateTime);
         }
 
-        qw.orderBy("create_time", false);
+        ChatHistoryOrder.newestFirst(qw);
         qw.limit(pageSize);
         return qw;
     }
