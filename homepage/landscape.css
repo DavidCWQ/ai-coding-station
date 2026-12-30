@@ -1,0 +1,22 @@
+.stamp{width:42px;height:42px;transform:rotate(-4deg);mix-blend-mode:normal}
+.hero{overflow:hidden;min-height:clamp(470px,39vw,900px)}
+.hero:before{display:none}
+.scene{position:absolute;pointer-events:none;z-index:-1;width:100%;aspect-ratio:3;top:50%;right:0;transform:translateY(-50%);background:url(mountains.webp) center/100% no-repeat;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000 6%,#000 85%,transparent)}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%}
+.scene.ready{background:none}
+.dark{--paper:#0e1923;--line:#34424a;--red:#f38c73;color-scheme:dark}
+.dark body{color:#f3ecdb}
+.dark .intro{color:#c6d0d0}
+.dark .scene{mix-blend-mode:normal;mask-image:linear-gradient(transparent,#000 9%,#000 83%,transparent);background:none}
+.dark .primary{background:#e8e2d4;color:#13212a}
+.dark .primary:hover{background:var(--red)}
+.dark .art{background:#1b2b36;border-color:#fff1}
+.dark .art img,.dark dialog img{filter:invert(1) hue-rotate(174deg) saturate(.55);mix-blend-mode:screen;opacity:.86}
+.dark small,.dark .card code,.dark .note code{color:#abbcbd}
+.dark dialog{border:1px solid var(--line)}
+#theme{min-height:26px}
+#theme:hover svg{transform:rotate(-12deg)}
+#ink{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+@media(max-width:900px){.scene{width:110%;right:-7.5%}}
+@media(max-width:720px){.scene{width:150%;right:0;bottom:0;top:auto;transform:none}.stamp{width:36px;height:36px}.hero{min-height:0;padding-bottom:53vw}}
+@media(min-width:2200px){.scene{width:2200px;right:calc(50% - 1100px);mask-image:radial-gradient(ellipse 66% 63%,black 55%,transparent 100%)}}

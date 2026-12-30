@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<title>Wenqi Cao</title>
+<path fill="#b53224" d="M5 1L58 2Q63 2 62 8L63 57Q63 63 56 62L6 63Q1 63 2 57L1 7Q1 2 5 1Z"/>
+<g fill="none" stroke="#fff9ed" stroke-linejoin="round" stroke-linecap="round">
+<path stroke-width="2.25" d="M6 6H58V58H6Z"/>
+<path stroke-width="2.9" d="M15 25.5L10.8 32L15 38.5M49 25.5L53.2 32L49 38.5"/>
+<g transform="translate(6.754 7.904) scale(.4416)">
+<path d="M78,75.4A28,28 0 1 1 78,32.6" stroke-width="8"/>
+<path d="M78,75.4L87,86" stroke-width="8"/>
+<path d="M44,44L51,70L60,53L69,70L76,44" stroke-width="7"/>
+</g></g></svg>

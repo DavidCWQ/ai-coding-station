@@ -127,6 +127,7 @@ services:
       - "127.0.0.1:18090:8090"
     volumes:
       - ./tmp/code_deploy:/usr/share/nginx/html
+      - ./tmp/notes:/usr/share/nginx/notes:ro
       - ./tmp/site_data/versions:/srv/site-versions:ro
       - ./nginx/site.conf:/etc/nginx/site.conf:ro
       - ./tmp/covers:/usr/share/nginx/static/covers
@@ -230,9 +231,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.frontend
-    command: ["sh", "-c", "cp -r /frontend/dist/* /shared-dist && echo 'frontend build done'"]
+    command: ["sh", "-c", "cp -r /frontend/dist/. /shared-dist && mv -f /shared-dist/index.html /shared-dist/spa.html && cp -r /homepage/. /shared-dist && echo 'frontend build done'"]
     volumes:
       - ./tmp/code_deploy:/shared-dist
+      - ./homepage:/homepage:ro
     restart: "no"
 
 volumes:
