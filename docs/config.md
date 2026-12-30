@@ -135,7 +135,7 @@ docker compose -f compose.yaml up -d mysql redis nginx postgres-rag
 
 - Nginx 的静态目录与 `tmp/code_deploy` 等路径一致；
 - 个人主页文件来自仓库 `homepage/`，发布后根路径 `index.html` 是个人主页，Vue 入口是 `spa.html`；
-- 随笔目录挂载 `tmp/notes`，对应网址 `/notes/<文件夹名>/`。这些文件不进 git，也不走 CD；
+- 随笔目录挂载 `/root/blog-notes`，对应网址 `/notes/<文件夹名>/`。这些文件不进 git，也不走 CD；
 - 外部访问域名或 IP 与这些配置匹配。
 
 生产 HTTPS 使用 Let’s Encrypt（`scripts/ssl-certbot.sh`，由 `deploy-prod.sh` 调用）：

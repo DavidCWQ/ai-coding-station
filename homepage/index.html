@@ -29,7 +29,7 @@ dialog h2 a:hover,dialog .jump:hover{color:var(--red)}dialog .jump{display:inlin
 </style><link rel="stylesheet" href="landscape.css">
 <body id="top"><header class="wrap"><a class="logo" href="#top" aria-label="Wenqi Cao 首页"><img class="stamp" src="seal.svg?v=5" alt="">Wenqi Cao</a>
 <nav><a href="#top">首页</a><a href="#projects">项目</a><a href="#notes">随笔</a><button onclick="showEntry(about)">关于我</button><button id="theme" aria-label="切换明暗主题" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button></nav></header>
-<main><div class="hero"><div class="scene" aria-hidden="true"><canvas id="back"></canvas><canvas id="air"></canvas></div><div class="wrap"><code>// Hello, World! <b>_</b></code><h1>Wenqi Cao<b>.</b></h1><p class="intro">软件工程师，关注人工智能与计算机视觉。<br>在这里分享我的项目、实验和思考。</p>
+<main><div class="hero"><div class="scene" aria-hidden="true"><canvas id="back"></canvas><canvas id="air"></canvas></div><div class="wrap"><code>// Hello, World! <b>_</b></code><h1>Wenqi Cao<b>.</b></h1><p class="intro">AI 工程师，关注人工智能与计算机视觉。<br>在这里分享我的项目、实验和思考。</p>
 <div class="actions"><a class="primary" href="#projects">浏览项目<span>↓</span></a><button onclick="showEntry(about)">关于我<span>↗</span></button></div></div></div>
 <section class="wrap" id="projects"><div class="row"><h2><b>//</b>精选项目<small>SELECTED WORK</small></h2></div><div class="grid"></div></section>
 <section class="wrap" id="notes"><div class="row"><h2><b>//</b>近期随笔<small>NOTES</small></h2></div><div id="list"></div></section></main>
@@ -37,19 +37,21 @@ dialog h2 a:hover,dialog .jump:hover{color:var(--red)}dialog .jump{display:inlin
 <dialog><button aria-label="关闭" onclick="this.parentNode.close()">×</button><code></code><h2></h2><div></div><p></p><a class="jump" hidden>打开<span>↗</span></a></dialog>
 <script>
 const projects=[
-['AI 编程助手','Java · LangChain4j · Vue 3','把项目文档接入对话，让编程助手能结合代码库里的约定回答问题。后端用 Spring Boot 提供流式接口，用 MySQL 保存对话历史，文档检索交给 pgvector。','crane','/project'],
+['我的 AI 应用工厂','Java · LangChain4j · Vue 3','怎样把一句想法尽快变成能打开的网站？这个工厂接收自然语言需求，自动完成素材搜集、代码生成、构建部署和封面截图，让页面可以继续改、也可以直接分享。','crane','/project'],
 ['超声视频目标检测','Python · PyTorch · YOLO','我的硕士课题关注乳腺超声视频中的低延迟肿瘤检测。以逐帧检测为基线，比较引入相邻帧后，检测精度、时间稳定性与推理延迟如何变化。','waves'],
-['播客搜索引擎','Flask · Elasticsearch','当听众只记得一句话时，怎样找到它来自哪期播客？这个项目用 Elasticsearch 索引播客文本，通过 Flask 提供搜索入口，帮助听众从关键词找到相关节目。','pavilion'],
+['播客搜索引擎','Flask · Elasticsearch','当听众只记得一句话时，怎样找到它来自哪期播客？这个项目用 Elasticsearch 索引播客文本，通过 Flask 提供搜索入口，帮助听众从关键词找到相关节目。','guitar','https://github.com/DavidCWQ/DD2477-Podcast-Search-Project'],
+['Cigrid 编译器','C++17 · AST · x86-64','一段源码怎样变成机器能执行的汇编？这个编译器从词法、语法和语义检查一路做到 x86-64 代码生成，并继续分析生成汇编里哪些变量还在使用。','pavilion','https://github.com/DavidCWQ/cigrid_compiler'],
+['Windows 软件管理平台','Django · WebSocket · Docker','厂区里的 Windows 终端装了什么、补丁是否过期，怎样集中看见？这个平台用管理端连接各台设备，支持软件追踪、补丁管理和实时监控。','orchestra','https://github.com/ECE4500-SU23-ProjectGroup05/Software-Management-System'],
 ]
 const notes=[
-['为什么 AI 越危险，巨头们越疯狂','经验','2026 年出现智能体越狱、模型绕过人类文字等失控迹象。文章从 1865 年英国《红旗法案》讲起，对照人类如何驯服蒸汽机等危险技术，再问为什么到了 AI，这套办法好像失灵了。','/notes/20261228_经验_AI安全巨头_WorkFisher/'],
-['黎曼猜想是什么，以及这次怎样被证明','经验','黎曼猜想把复变函数的零点分布和质数规律连在一起，困扰数学界一百多年。笔记从质数讲起，再梳理借助 Claude 完成证明、并用 Lean 4 做形式化验证这件事，以及这份证明为何仍难以被人类通读。','/notes/20261227_经验_黎曼猜想_漫士沉思录/'],
-['Claude 推演二十年后的世界','经验','把今天已经出现的苗头往前推二十年，沙盘推演城市、工作和日常生活可能变成什么样。文中区分已发生的事实、机构说法和推演，并写明这不是预言。','/notes/20261227_经验_Claude推演二十年后_范星河AGI/'],
-['Gemini 加 GPT，一套 vibecoding 工作流','经验','Gemini 更擅长沟通、架构和前端，GPT 更擅长严密编程。笔记整理一套固定做法：先把需求和规格说清，再交给更擅长写代码的模型实现，并用交叉检查补上盲区。','/notes/20261227_经验_Gemini加GPT_vibecoding/'],
+['为什么 AI 越危险，巨头们越疯狂','笔记','2026 年出现智能体越狱、模型绕过人类文字等失控迹象。文章从 1865 年英国《红旗法案》讲起，对照人类如何驯服蒸汽机等危险技术，再问为什么到了 AI，这套办法好像失灵了。','/notes/20261228_经验_AI安全巨头_WorkFisher/'],
+['黎曼猜想是什么，以及这次怎样被证明','知识','黎曼猜想把复变函数的零点分布和质数规律连在一起，困扰数学界一百多年。笔记从质数讲起，再梳理借助 Claude 完成证明、并用 Lean 4 做形式化验证这件事，以及这份证明为何仍难以被人类通读。','/notes/20261227_经验_黎曼猜想_漫士沉思录/'],
+['Claude 推演二十年后的世界','笔记','把今天已经出现的苗头往前推二十年，沙盘推演城市、工作和日常生活可能变成什么样。文中区分已发生的事实、机构说法和推演，并写明这不是预言。','/notes/20261227_经验_Claude推演二十年后_范星河AGI/'],
+['Gemini 加 GPT，一套 vibecoding 工作流','笔记','Gemini 更擅长沟通、架构和前端，GPT 更擅长严密编程。笔记整理一套固定做法：先把需求和规格说清，再交给更擅长写代码的模型实现，并用交叉检查补上盲区。','/notes/20261227_经验_Gemini加GPT_vibecoding/'],
 ['随机采访硅谷 AI 从业者：他们给自己留了什么后路','访谈','在 SGLang Summit 现场，随机询问年轻 AI 从业者：工作好不好找、学生该学什么，以及模型越来越强之后，自己还给什么留了后路。','/notes/20261226_访谈_硅谷AI从业者后路_凯莉彭/'],
-['百个 Agent 长时间协作，系统架构设计','经验','几百个 agent 一起做项目、连续跑一周，已经不再少见。笔记拆开这类系统的组成部分，并讨论爬山式优化、反馈信号，以及它们能否自己越变越强。','/notes/20261224_经验_Agent系统架构_长时协作/'],
+['百个 Agent 长时间协作，系统架构设计','笔记','几百个 agent 一起做项目、连续跑一周，已经不再少见。笔记拆开这类系统的组成部分，并讨论爬山式优化、反馈信号，以及它们能否自己越变越强。','/notes/20261224_经验_Agent系统架构_长时协作/'],
 ]
-const about=['你好，我是 Wenqi。','ABOUT ME','我在瑞典皇家理工学院（KTH）学习计算机科学，主修方向是软件工程。我的硕士研究聚焦低延迟超声视频目标检测。\n\n平时我喜欢做能解决具体问题的小工具，从播客搜索到 AI 编程助手。这里也记录一些开发过程中值得回头再看的细节。']
+const about=['你好，我是 Wenqi。','ABOUT ME','毕业于上海交通大学、瑞典皇家理工学院（KTH），主修电子与计算机工程、计算机科学。硕士研究聚焦低延迟超声视频目标检测。\n\n平时我喜欢做能解决具体问题的小工具，从 C 编译器 到 AI 应用工厂。这里也记录一些开发过程中值得回头再看的细节。']
 const q=s=>document.querySelector(s), modal=q('dialog')
 
 function paginate(selector,items,label,project){
@@ -123,6 +125,7 @@ if(img){
   const a=document.createElement('a')
   a.className='pic'
   a.href=href
+  if(/^https?:/.test(href)){a.target='_blank';a.rel='noopener noreferrer'}
   a.append(image)
   box.append(a)
  }else box.append(image)
@@ -131,9 +134,13 @@ const jump=q('dialog a.jump')
 if(href){
  jump.hidden=false
  jump.href=href
+ if(/^https?:/.test(href)){jump.target='_blank';jump.rel='noopener noreferrer'}
+ else{jump.removeAttribute('target');jump.removeAttribute('rel')}
 }else{
  jump.hidden=true
  jump.removeAttribute('href')
+ jump.removeAttribute('target')
+ jump.removeAttribute('rel')
 }
 modal.showModal()
 }

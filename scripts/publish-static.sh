@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEPLOY="${ROOT}/tmp/code_deploy"
 HOME_DIR="${ROOT}/homepage"
 
-mkdir -p "${DEPLOY}" "${ROOT}/tmp/notes"
+mkdir -p "${DEPLOY}"
 
 if [[ -f "${DEPLOY}/index.html" ]] && grep -q 'id="app"' "${DEPLOY}/index.html"; then
   mv -f "${DEPLOY}/index.html" "${DEPLOY}/spa.html"
