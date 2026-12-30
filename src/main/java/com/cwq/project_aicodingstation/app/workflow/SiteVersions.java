@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.util.*;
 
 /** Only a database reference makes a completed directory visible to readers. */
+@Slf4j
 @Service
 public class SiteVersions {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -39,6 +41,7 @@ public class SiteVersions {
     final Path root;
     private final Cache<String, Path> legacyLinks = Caffeine.newBuilder().maximumSize(5000)
             .expireAfterAccess(Duration.ofHours(2)).build();
+    private final SiteLegacyImages legacyImages = new SiteLegacyImages();
 
     public SiteVersions(SiteAccess access, SiteBuilder builder, AppDeployConfig deploy,
                         @Value("${site.root:./tmp/site_data}") String root,
@@ -157,6 +160,7 @@ public class SiteVersions {
         String key = UUID.randomUUID().toString();
         try {
             copy(snapshot, source(key));
+            legacyImages.localize(source(key));
             String digest = builder.build(source(key), dist(key));
             access.activate(appId);
             save(appId, ownerSession, messageId, null, null, new Candidate(key, digest, "[]", 1));
@@ -164,6 +168,12 @@ public class SiteVersions {
         } catch (DuplicateKeyException race) {
             return find(appId, messageId).orElseThrow(() -> race);
         } catch (IOException | SiteBuilder.Failure e) {
+            log.warn("legacy import failed app={} message={}", appId, messageId, e);
+            try {
+                CodeVersionFiles.deleteRecursively(directory(key));
+            } catch (IOException ignored) {
+                log.warn("legacy import cleanup deferred key={}", key);
+            }
             throw new BusinessException(ErrorCode.BUSINESS_ERROR, "旧版导入或构建失败，请检查原快照及图片资源");
         }
     }
