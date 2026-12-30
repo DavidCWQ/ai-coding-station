@@ -12,7 +12,7 @@
 .dark .primary:hover{background:var(--red)}
 .dark .art{background:#1b2b36;border-color:#fff1}
 .dark .art img,.dark dialog img{filter:invert(1) hue-rotate(174deg) saturate(.55);mix-blend-mode:screen;opacity:.86}
-.dark small,.dark .card code,.dark .note code{color:#abbcbd}
+.dark small,.dark .card code,.dark .note code,.dark .card .aka,.dark .card .meta,.dark .card .blurb,.dark .social a,.dark .card .links a,.dark .card .links button{color:#abbcbd}
 .dark dialog{border:1px solid var(--line)}
 #theme{min-height:26px}
 #theme:hover svg{transform:rotate(-12deg)}

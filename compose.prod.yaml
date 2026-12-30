@@ -128,6 +128,7 @@ services:
     volumes:
       - ./tmp/code_deploy:/usr/share/nginx/html
       - /root/blog-notes:/usr/share/nginx/notes:ro
+      - /root/resume:/usr/share/nginx/resume:ro
       - ./tmp/site_data/versions:/srv/site-versions:ro
       - ./nginx/site.conf:/etc/nginx/site.conf:ro
       - ./tmp/covers:/usr/share/nginx/static/covers

@@ -53,6 +53,7 @@ services:
     volumes:
       - ./tmp/code_deploy:/usr/share/nginx/html
       - ../blog_notes:/usr/share/nginx/notes:ro
+      - ../resume:/usr/share/nginx/resume:ro
       - ./nginx/site.conf:/etc/nginx/site.conf:ro
       - ./tmp/covers:/usr/share/nginx/static/covers
       - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
