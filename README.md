@@ -29,7 +29,8 @@
 
 项目同时也是一个 **全栈 AI 工程实践作品集**，在真实可用的产品形态下，实践 Prompt Engineering、Harness Engineering、流式输出、Agent 编排与前后端协同等能力。
 
-在线演示（当前部署环境）：[`https://davidcwq.online`](https://davidcwq.online)
+个人主页（当前部署环境）：[`https://davidcwq.online`](https://davidcwq.online)  
+项目首页：[`https://davidcwq.online/project`](https://davidcwq.online/project)
 
 ---
 

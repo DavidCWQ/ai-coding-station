@@ -1,0 +1,141 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wenqi Cao · 墨与代码</title>
+<link rel="icon" href="seal.svg?v=5"><style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;--red:#b83224;--line:#d5d3cb;--paper:#faf9f5;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;--serif:Georgia,'Times New Roman','Songti SC','Noto Serif CJK SC',serif}
+body{margin:0;color:#212221;background:var(--paper);font:15px/1.8 system-ui,sans-serif}
+a,button{font:inherit;color:inherit;text-decoration:none;cursor:pointer;background:none;padding:0;border:none}button:hover,a:hover,b{color:var(--red)}
+.wrap{width:min(84%,1240px);margin:auto}header,.logo,nav,.row,footer,.actions{display:flex;align-items:center}header,footer,.row{justify-content:space-between}header{height:86px;border-bottom:1px solid var(--line)}
+.logo{gap:13px;font: bold 23px var(--serif)}.seal{display:grid;place-items:center;background:var(--red);color:white;width:36px;height:36px;font:bold 17px var(--mono);border-radius:4px;transform:rotate(-4deg);outline:1px solid var(--paper);outline-offset:-3px}
+nav{gap:clamp(20px,3vw,54px);font-size:14px}nav a:first-child{position:relative}nav a:first-child:after{content:'';position:absolute;bottom:-8px;left:25%;width:50%;height:2px;background:var(--red)}
+#theme{border-left:1px solid var(--line);padding-left:24px;display:grid;place-items:center}
+.hero{position:relative;display:grid;align-items:center;min-height:clamp(470px,39vw,680px);isolation:isolate}
+.hero:before{content:'';position:absolute;inset:0;background:url(mountains.webp) center center/100% auto no-repeat;mix-blend-mode:multiply;z-index:-1;mask-image:linear-gradient(transparent,#000 13%,#000 85%,transparent)}
+.hero{background:var(--paper)}
+code,small{font:13px var(--mono);letter-spacing:.04em}code{color:var(--red)}h1,h2,h3{font-family:var(--serif);margin:0}h1{font-size:clamp(62px,6.9vw,114px);font-weight:400;line-height:1.16;letter-spacing:-.055em;margin:12px 0 16px}
+h1 b{font-weight:400}.intro{font-size:clamp(15px,1.2vw,19px);color:#545550;line-height:2;margin:0}
+.actions{margin-top:32px;gap:32px;font-size:14px}.primary{background:#242522;color:white;padding:11px 22px;border-radius:4px}.primary:hover{background:var(--red);color:white}.actions span{margin-left:15px;font-size:17px}
+section.wrap{padding:42px 0 64px;border-top:1px solid var(--line)}.row{margin-bottom:26px}h2{font-size:29px;letter-spacing:.05em}h2 b{font:23px var(--mono);margin-right:14px}small{font-size:11px;color:#686963;letter-spacing:.13em;margin-left:15px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2.2vw}.card{text-align:left;min-width:0}.art{overflow:hidden;background:#efeee8;border-radius:5px;border:1px solid #2221}img{width:100%;display:block;mix-blend-mode:multiply;transition:transform .65s}.card:hover img{transform:scale(1.055)}
+h3{font-size:21px;margin:17px 0 4px}h3 span,.note span{float:right;font-weight:400}.card code,.note code{font-size:12px;color:#666862}.note{display:block;width:100%;text-align:left;padding:22px 0;border-top:1px solid var(--line);font-size:17px}.note code{display:inline-block;width:16%}
+footer{padding:30px 0;border-top:1px solid var(--line);font:13px var(--mono)}
+dialog{background:var(--paper);border:0;width:min(92vw,540px);color:inherit;padding:34px;border-radius:7px}dialog::backdrop{background:#13161388}dialog button{float:right;font-size:25px;line-height:1}dialog h2{margin-top:12px;font-size:25px}dialog p{white-space:pre-line;line-height:2}dialog img{margin:20px auto}
+dialog h2 a:hover,dialog .jump:hover{color:var(--red)}dialog .jump{display:inline-flex;align-items:center;gap:8px;margin-top:18px;font-size:14px}dialog .jump[hidden]{display:none}dialog a.pic{display:block}
+@media(max-width:900px){.wrap{width:89%}h3{font-size:18px}.hero:before{background-size:110% auto;background-position:25% center}.intro{font-size:14px}}
+@media(max-width:720px){header{height:68px}.logo{font-size:0;gap:0}nav{gap:5vw;font-size:13px}#theme{padding-left:4vw}.hero{padding:46px 0 51vw;min-height:0}.hero:before{background-size:150% auto;background-position:right bottom;mask-image:linear-gradient(transparent 46%,black 65%,black 92%,transparent)}h1{font-size:15vw}.actions{margin-top:22px}.primary{padding:8px 17px}.grid{grid-template-columns:1fr;gap:32px}section.wrap{padding:30px 0 40px}h2{font-size:23px}h2 b{margin-right:9px;font-size:18px}small{font-size:10px;margin-left:9px}.note code{display:block;width:auto;margin-bottom:8px}.note{font-size:15px}h3{font-size:20px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}img{transition:none}}
+.pager{margin-top:24px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:14px}
+.pager button{min-height:44px;padding:0 10px}
+.pager button:disabled{opacity:.38;cursor:default;color:inherit}
+.pager span{font:13px var(--mono);color:var(--red)}
+</style><link rel="stylesheet" href="landscape.css">
+<body id="top"><header class="wrap"><a class="logo" href="#top" aria-label="Wenqi Cao 首页"><img class="stamp" src="seal.svg?v=5" alt="">Wenqi Cao</a>
+<nav><a href="#top">首页</a><a href="#projects">项目</a><a href="#notes">随笔</a><button onclick="showEntry(about)">关于我</button><button id="theme" aria-label="切换明暗主题" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button></nav></header>
+<main><div class="hero"><div class="scene" aria-hidden="true"><canvas id="back"></canvas><canvas id="air"></canvas></div><div class="wrap"><code>// Hello, World! <b>_</b></code><h1>Wenqi Cao<b>.</b></h1><p class="intro">软件工程师，关注人工智能与计算机视觉。<br>在这里分享我的项目、实验和思考。</p>
+<div class="actions"><a class="primary" href="#projects">浏览项目<span>↓</span></a><button onclick="showEntry(about)">关于我<span>↗</span></button></div></div></div>
+<section class="wrap" id="projects"><div class="row"><h2><b>//</b>精选项目<small>SELECTED WORK</small></h2></div><div class="grid"></div></section>
+<section class="wrap" id="notes"><div class="row"><h2><b>//</b>近期随笔<small>NOTES</small></h2></div><div id="list"></div></section></main>
+<footer class="wrap">© 2026 Wenqi Cao<a href="#top">回到顶部 ↑</a></footer>
+<dialog><button aria-label="关闭" onclick="this.parentNode.close()">×</button><code></code><h2></h2><div></div><p></p><a class="jump" hidden>打开<span>↗</span></a></dialog>
+<script>
+const projects=[
+['AI 编程助手','Java · LangChain4j · Vue 3','把项目文档接入对话，让编程助手能结合代码库里的约定回答问题。后端用 Spring Boot 提供流式接口，用 MySQL 保存对话历史，文档检索交给 pgvector。','crane','/project'],
+['超声视频目标检测','Python · PyTorch · YOLO','我的硕士课题关注乳腺超声视频中的低延迟肿瘤检测。以逐帧检测为基线，比较引入相邻帧后，检测精度、时间稳定性与推理延迟如何变化。','waves'],
+['播客搜索引擎','Flask · Elasticsearch','当听众只记得一句话时，怎样找到它来自哪期播客？这个项目用 Elasticsearch 索引播客文本，通过 Flask 提供搜索入口，帮助听众从关键词找到相关节目。','pavilion'],
+]
+const notes=[
+['为什么 AI 越危险，巨头们越疯狂','经验','2026 年出现智能体越狱、模型绕过人类文字等失控迹象。文章从 1865 年英国《红旗法案》讲起，对照人类如何驯服蒸汽机等危险技术，再问为什么到了 AI，这套办法好像失灵了。','/notes/20261228_经验_AI安全巨头_WorkFisher/'],
+['黎曼猜想是什么，以及这次怎样被证明','经验','黎曼猜想把复变函数的零点分布和质数规律连在一起，困扰数学界一百多年。笔记从质数讲起，再梳理借助 Claude 完成证明、并用 Lean 4 做形式化验证这件事，以及这份证明为何仍难以被人类通读。','/notes/20261227_经验_黎曼猜想_漫士沉思录/'],
+['Claude 推演二十年后的世界','经验','把今天已经出现的苗头往前推二十年，沙盘推演城市、工作和日常生活可能变成什么样。文中区分已发生的事实、机构说法和推演，并写明这不是预言。','/notes/20261227_经验_Claude推演二十年后_范星河AGI/'],
+['Gemini 加 GPT，一套 vibecoding 工作流','经验','Gemini 更擅长沟通、架构和前端，GPT 更擅长严密编程。笔记整理一套固定做法：先把需求和规格说清，再交给更擅长写代码的模型实现，并用交叉检查补上盲区。','/notes/20261227_经验_Gemini加GPT_vibecoding/'],
+['随机采访硅谷 AI 从业者：他们给自己留了什么后路','访谈','在 SGLang Summit 现场，随机询问年轻 AI 从业者：工作好不好找、学生该学什么，以及模型越来越强之后，自己还给什么留了后路。','/notes/20261226_访谈_硅谷AI从业者后路_凯莉彭/'],
+['百个 Agent 长时间协作，系统架构设计','经验','几百个 agent 一起做项目、连续跑一周，已经不再少见。笔记拆开这类系统的组成部分，并讨论爬山式优化、反馈信号，以及它们能否自己越变越强。','/notes/20261224_经验_Agent系统架构_长时协作/'],
+]
+const about=['你好，我是 Wenqi。','ABOUT ME','我在瑞典皇家理工学院（KTH）学习计算机科学，主修方向是软件工程。我的硕士研究聚焦低延迟超声视频目标检测。\n\n平时我喜欢做能解决具体问题的小工具，从播客搜索到 AI 编程助手。这里也记录一些开发过程中值得回头再看的细节。']
+const q=s=>document.querySelector(s), modal=q('dialog')
+
+function paginate(selector,items,label,project){
+ const container=q(selector), size=6, total=Math.ceil(items.length/size)
+ let page=0,prev,next,status
+ if(total>1){
+  const bar=document.createElement('div')
+  bar.className='pager'
+  bar.setAttribute('role','navigation')
+  bar.setAttribute('aria-label',label+'分页')
+  prev=document.createElement('button')
+  next=document.createElement('button')
+  status=document.createElement('span')
+  status.setAttribute('aria-live','polite')
+  prev.textContent='← 上一页'
+  next.textContent='下一页 →'
+  prev.onclick=()=>render(page-1)
+  next.onclick=()=>render(page+1)
+  bar.append(prev,status,next)
+  container.after(bar)
+ }
+ function render(index){
+  if(index<0||index>=total)return
+  page=index
+  container.replaceChildren()
+  for(const entry of items.slice(page*size,(page+1)*size)){
+   const [title,tag,body,img]=entry
+   const el=document.createElement('button')
+   el.className=project?'card':'note'
+   const art=project&&img?'<div class="art"><img alt="" src="'+img+'.webp"></div>':''
+   el.innerHTML=project?art+'<h3>'+title+'<span>↗</span></h3><code>'+tag+'</code>':'<code>'+tag+'</code>'+title+'<span>↗</span>'
+   el.onclick=()=>showEntry(entry,project)
+   container.append(el)
+  }
+  if(total>1){
+   prev.disabled=page===0
+   next.disabled=page===total-1
+   status.textContent=(page+1)+' / '+total
+  }
+  if(index!==0||container.dataset.ready){
+   container.firstElementChild.focus({preventScroll:true})
+   container.closest('section').scrollIntoView({block:'start',behavior:'instant'})
+  }
+  container.dataset.ready='true'
+ }
+ render(0)
+}
+paginate('.grid',projects,'精选项目',true)
+paginate('#list',notes,'近期随笔',false)
+function showEntry(entry,project){
+const title=entry[0], tag=entry[1], body=entry[2]
+const img=project?entry[3]:''
+const href=project?entry[4]:entry[3]
+const titleEl=q('dialog h2')
+titleEl.replaceChildren()
+if(href&&!project){
+ const a=document.createElement('a')
+ a.href=href
+ a.textContent=title
+ titleEl.append(a)
+}else titleEl.textContent=title
+q('dialog code').textContent=tag
+q('dialog p').textContent=body
+const box=q('dialog div')
+box.replaceChildren()
+if(img){
+ const image=document.createElement('img')
+ image.alt=''
+ image.src=img+'.webp'
+ if(href){
+  const a=document.createElement('a')
+  a.className='pic'
+  a.href=href
+  a.append(image)
+  box.append(a)
+ }else box.append(image)
+}
+const jump=q('dialog a.jump')
+if(href){
+ jump.hidden=false
+ jump.href=href
+}else{
+ jump.hidden=true
+ jump.removeAttribute('href')
+}
+modal.showModal()
+}
+modal.onclick=e=>{if(e.target===modal&&!modal.matches(':hover'))modal.close()}
+</script><script src="landscape.js?v=4"></script></body></html>

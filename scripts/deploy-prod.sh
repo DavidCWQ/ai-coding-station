@@ -23,7 +23,7 @@ git checkout "${BRANCH}"
 git pull --ff-only origin "${BRANCH}"
 
 echo "[deploy] ensuring temp directories..."
-mkdir -p tmp/code_output tmp/code_deploy tmp/covers tmp/avatars tmp/site_data/versions tmp/site_worker certbot/www certbot/conf
+mkdir -p tmp/code_output tmp/code_deploy tmp/notes tmp/covers tmp/avatars tmp/site_data/versions tmp/site_worker certbot/www certbot/conf
 # site-worker 以 uid 1000 写任务目录。
 chown -R 1000:1000 tmp/site_worker
 chmod 755 tmp/site_worker
@@ -39,6 +39,10 @@ docker compose -f "${COMPOSE_FILE}" pull
 
 echo "[deploy] rebuilding and restarting services..."
 docker compose -f "${COMPOSE_FILE}" up -d --build --remove-orphans
+
+# 前端容器会先写入 Vue，再覆盖个人主页。这里再叠一次，避免旧命令把 Vue 的 index.html 留在根路径。
+echo "[deploy] publishing personal homepage over the Vue build..."
+bash "${PROJECT_DIR}/scripts/publish-static.sh"
 
 echo "[deploy] issuing or renewing Let's Encrypt certificates..."
 if ! bash "${PROJECT_DIR}/scripts/ssl-certbot.sh" issue-or-renew; then

@@ -77,7 +77,7 @@ import { BulbOutlined, HeartOutlined, TeamOutlined } from '@ant-design/icons-vue
       </section>
 
       <footer class="about__footer">
-        <RouterLink to="/" class="about__back">返回首页</RouterLink>
+        <RouterLink to="/project" class="about__back">返回首页</RouterLink>
       </footer>
     </div>
   </div>

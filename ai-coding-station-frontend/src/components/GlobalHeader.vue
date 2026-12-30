@@ -126,7 +126,7 @@ onBeforeUnmount(() => {
 <template>
   <a-layout-header class="global-header">
     <div class="global-header__inner">
-      <RouterLink to="/" class="global-header__brand" aria-label="Go Home">
+      <RouterLink to="/project" class="global-header__brand" aria-label="Go Home">
         <img class="global-header__logo" src="@/assets/logo.svg" alt="logo" />
         <span class="global-header__title">AI Coding Station</span>
       </RouterLink>

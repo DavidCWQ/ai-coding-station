@@ -59,7 +59,7 @@ const onFinish = async () => {
 
     await loginUserStore.fetchLoginUser()
     message.success('登录成功')
-    await router.push('/')
+    await router.push('/project')
   } catch (err) {
     message.error(getErrorMessage(err))
   } finally {

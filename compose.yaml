@@ -52,6 +52,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./tmp/code_deploy:/usr/share/nginx/html
+      - ./tmp/notes:/usr/share/nginx/notes:ro
       - ./nginx/site.conf:/etc/nginx/site.conf:ro
       - ./tmp/covers:/usr/share/nginx/static/covers
       - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro

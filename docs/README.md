@@ -55,8 +55,11 @@
 
 - **前端（Vue SPA）**
   - Vue 3 + TS + Vite + Ant Design Vue；
-  - 提供首页、应用工坊、应用内聊天、智能体对话、关于页及后台入口；
+  - 项目首页在 `/project`，并提供应用工坊、应用内聊天、智能体对话、关于页及后台入口；
   - 使用 Visual Editor 辅助编辑与预览，OpenAPI → TS（`npm run openapi2ts`）统一接口调用。
+- **个人主页与随笔**
+  - `https://davidcwq.online/` 是 `homepage/` 里的个人主页，不是 Vue 项目首页；
+  - 随笔不进本仓库。本机在 `D:\12_Coding\blog_notes` 把规范 MHTML 转成 HTML 文件夹后，上传到服务器 `tmp/notes`，由 Nginx 以 `/notes/<文件夹名>/` 提供。转换和上传不走 CD。
 
 - **基岩服管理台（MC Module，进程不在本仓库 Compose 里）**
   - 页面和 Java API 在本站；BDS 在独立目录 `mc_bedrock`。
@@ -129,7 +132,7 @@
    npm run dev
    ```
 
-   默认访问：`http://localhost:5876`。  
+   默认访问：`http://localhost:5876/project`。  
    推荐通过 Vite 代理 `/api` 到后端，避免跨域与 Cookie 问题。
 
 #### Docker Compose 与生产部署
@@ -195,7 +198,7 @@
 ### 常见问题（FAQ）
 
 - **首屏空白或 404？**  
-  通常是前端未构建或 Nginx 未正确挂载 `tmp/code_deploy`。开发使用 Vite，生产需构建 `dist` 并由 Nginx 提供服务。
+  通常是前端未构建或 Nginx 未正确挂载 `tmp/code_deploy`。开发使用 Vite，项目首页是 `/project`。生产需构建 `dist`，再把 Vue 的 `index.html` 改名为 `spa.html`，并覆盖 `homepage/`。随笔还要挂载 `tmp/notes`。
 
 - **DeepSeek 无响应？**  
   检查 `DEEPSEEK_API_KEY` 是否正确配置；LangChain4j 默认会打印请求 / 响应日志，可从日志排查。

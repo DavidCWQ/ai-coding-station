@@ -4,9 +4,9 @@ import { resolveVisitTarget } from './trackVisit'
 
 describe('resolveVisitTarget', () => {
   it('counts the homepage, about page, and workshop as site views', () => {
-    expect(resolveVisitTarget({ name: 'home', path: '/', params: {} })).toEqual({
+    expect(resolveVisitTarget({ name: 'home', path: '/project', params: {} })).toEqual({
       scope: 'SITE',
-      path: '/',
+      path: '/project',
     })
     expect(resolveVisitTarget({ name: 'about', path: '/about', params: {} })?.scope).toBe('SITE')
     expect(resolveVisitTarget({ name: 'app-home', path: '/app', params: {} })?.scope).toBe('SITE')
