@@ -9,6 +9,7 @@ import com.cwq.project_aicodingstation.chat.dto.ChatHistoryQueryRequest;
 import com.cwq.project_aicodingstation.chat.entity.ChatHistory;
 import com.cwq.project_aicodingstation.chat.entity.ChatSession;
 import com.cwq.project_aicodingstation.chat.enums.MessageTypeEnum;
+import com.cwq.project_aicodingstation.chat.history.ChatHistoryOrder;
 import com.cwq.project_aicodingstation.chat.export.ConversationMarkdown;
 import com.cwq.project_aicodingstation.chat.export.MarkdownFile;
 import com.cwq.project_aicodingstation.chat.mapper.ChatHistoryMapper;
@@ -153,9 +154,8 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
         }
 
         QueryWrapper qw = getQueryWrapperForHistoryList(req, anchor, pageSize);
-        List<ChatHistory> rows = this.list(qw);
-        List<ChatHistory> ordered = new ArrayList<>(rows);
-        Collections.reverse(ordered);
+        List<ChatHistory> ordered = new ArrayList<>(this.list(qw));
+        ChatHistoryOrder.ascending(ordered, ChatHistory::getCreateTime, ChatHistory::getId);
         List<ChatHistoryVO> vos = ordered.stream().map(this::toHistoryVO).collect(Collectors.toList());
         attachVotes(vos, userVO);
         return vos;
@@ -182,17 +182,17 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     public void loadChatHistoryToMemory(Long sessionId, MessageWindowChatMemory chatMemory,
                                         int maxCount) {
         try {
-            List<ChatHistory> historyList = this.list(
+            List<ChatHistory> historyList = new ArrayList<>(this.list(
                     QueryWrapper.create()
                             .eq(ChatHistory::getSessionId, sessionId)
                             .orderBy(ChatHistory::getCreateTime, false)
+                            .orderBy(ChatHistory::getId, false)
                             .limit(1, maxCount) // 起始点为 1 而不是 0，用于排除最新的用户消息
-            ); // 不排除会导致消息重复！
+            )); // 不排除会导致消息重复！
 
             if (historyList.isEmpty()) { return; }
 
-            // 反转列表，确保按照时间正序（老的在前，新的在后）
-            Collections.reverse(historyList);
+            ChatHistoryOrder.ascending(historyList, ChatHistory::getCreateTime, ChatHistory::getId);
             // 清理历史缓存，防止重复加载
             int count = 0;
             chatMemory.clear();
@@ -366,7 +366,7 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
             qw.lt("create_time", req.getBeforeCreateTime());
         }
 
-        qw.orderBy("create_time", false);
+        ChatHistoryOrder.newestFirst(qw);
         qw.limit(pageSize);
         return qw;
     }

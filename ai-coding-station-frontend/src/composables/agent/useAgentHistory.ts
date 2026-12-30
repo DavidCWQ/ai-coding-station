@@ -4,13 +4,7 @@ import { agentListHistory } from '@/api/agentController'
 import type { AgentChatRow } from '@/types/agent'
 import { apiLongId } from '@/utils/id'
 import { getErrorMessage } from '@/utils/error'
-
-const isAscendingByCreateTime = (rows: Array<{ createTime?: string }>) => {
-  const first = rows[0]?.createTime
-  const last = rows[rows.length - 1]?.createTime
-  if (!first || !last) return true
-  return new Date(first).valueOf() <= new Date(last).valueOf()
-}
+import { sortHistoryAscending } from '@/features/chat/historyOrder'
 
 export function useAgentHistory(options: {
   agentCode: ComputedRef<string>
@@ -30,7 +24,7 @@ export function useAgentHistory(options: {
     const list = Array.isArray(incoming) ? incoming : []
     if (list.length === 0) return
 
-    const normalized = isAscendingByCreateTime(list) ? list : [...list].reverse()
+    const normalized = sortHistoryAscending(list)
     const existingIds = new Set<string>()
     for (const m of messages.value) {
       if (typeof m.id === 'string' && m.id) existingIds.add(m.id)

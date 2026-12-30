@@ -49,6 +49,7 @@ import {
 } from '@/utils/fileDownload'
 import { buildAugmentedChatMessage } from '@/features/app-editor/utils/elementExtractor'
 import { useStickToBottom } from '@/features/chat/chatScroll'
+import { sortHistoryAscending } from '@/features/chat/historyOrder'
 import type { VisualEditorSelectedElement } from '@/features/app-editor/utils/visualEditor'
 
 type ChatRow = {
@@ -261,19 +262,11 @@ const tryRestorePreview = async (silent = true) => {
   }
 }
 
-const isAscendingByCreateTime = (rows: Array<{ createTime?: string }>) => {
-  const first = rows[0]?.createTime
-  const last = rows[rows.length - 1]?.createTime
-  if (!first || !last) return true
-  return dayjs(first).valueOf() <= dayjs(last).valueOf()
-}
-
 const mergeHistoryToMessages = (incoming: API.ChatHistoryVO[], mode: 'prepend' | 'append') => {
   const list = Array.isArray(incoming) ? incoming : []
   if (list.length === 0) return
 
-  // 服务端承诺时间正序；为稳妥起见做一次保护
-  const normalized = isAscendingByCreateTime(list) ? list : [...list].reverse()
+  const normalized = sortHistoryAscending(list)
 
   const existingIds = new Set<string>()
   for (const m of messages.value) {
