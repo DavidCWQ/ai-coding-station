@@ -45,6 +45,15 @@ public class SiteBuilder {
     }
 
     public String build(Path src, Path dist, Runnable beforeSmoke) {
+        return build(src, dist, beforeSmoke, "smoke");
+    }
+
+    /** 旧快照导入允许保留原页已有的运行时异常，其余校验与新建相同。 */
+    public String buildImported(Path src, Path dist) {
+        return build(src, dist, () -> {}, "smoke-legacy");
+    }
+
+    private String build(Path src, Path dist, Runnable beforeSmoke, String smokeAction) {
         Path scratch = null;
         try {
             Path target = dist.toAbsolutePath().normalize();
@@ -54,7 +63,7 @@ public class SiteBuilder {
             compile(src.toAbsolutePath().normalize(), candidate);
             byte[] manifest = manifest(candidate);
             beforeSmoke.run();
-            browser(candidate, "smoke");
+            browser(candidate, smokeAction);
             Path sidecar = target.resolveSibling(target.getFileName() + ".sha256");
             Files.write(scratch.resolve("manifest"), manifest, CREATE_NEW);
             if (Files.isDirectory(target, NOFOLLOW_LINKS)) Files.delete(target); // only if empty
@@ -137,7 +146,7 @@ public class SiteBuilder {
             if (result == null || !result.path("ok").booleanValue() || !action.equals(result.path("action").textValue())) {
                 throw diagnostic(result, Code.WORKER_UNAVAILABLE);
             }
-            if ("smoke".equals(action)) return new byte[0];
+            if (!"screenshot".equals(action)) return new byte[0];
             byte[] png = readOutput(out.resolve("cover.png"), 8 * 1024 * 1024);
             if (png.length < 33 || !Arrays.equals(PNG, 0, PNG.length, png, 0, PNG.length)) {
                 throw new Failure(Code.WORKER_UNAVAILABLE);

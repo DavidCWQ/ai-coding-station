@@ -4,10 +4,12 @@ import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -20,9 +22,14 @@ final class SiteLegacyImages {
     private static final int MAX_IMAGES = 32;
     private static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final int MAX_REDIRECTS = 5;
+    private static final byte[] PLACEHOLDER = java.util.HexFormat.of().parseHex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082");
     private static final Pattern URL = Pattern.compile("https?://[^\\s\"'<>\\\\)]+", Pattern.CASE_INSENSITIVE);
     private static final Pattern IMAGE_ATTR = Pattern.compile(
             "(?i)(?:src|srcset|data-src|data-image|poster)\\s*=\\s*['\"]([^'\"]+)['\"]|url\\(\\s*['\"]?(https?://[^'\")\\s]+)['\"]?\\s*\\)");
+    private static final Pattern DATA_ATTR = Pattern.compile(
+            "(?i)(?:src|href)\\s*=\\s*['\"](data:image\\/[^'\"]+)['\"]");
+    private static final Pattern EMPTY_SRC = Pattern.compile("(?i)(<img\\b[^>]*?\\ssrc\\s*=\\s*)(['\"])\\2");
     private static final Pattern IMAGE_EXT = Pattern.compile("(?i)\\.(?:png|jpe?g|gif|webp|svg)(?:[?#]|$)");
     private static final Pattern IMAGE_HOST = Pattern.compile(
             "(?i)(?:^|\\.)(?:picsum\\.photos|unsplash\\.com|pixabay\\.com|pexels\\.com|imgur\\.com|placeholder\\.com|placehold\\.co|dummyimage\\.com|loremflickr\\.com|fastly\\.picsum\\.photos)$");
@@ -51,24 +58,70 @@ final class SiteLegacyImages {
             if (Files.isRegularFile(file)) texts.put(name, Files.readString(file, StandardCharsets.UTF_8));
         }
         if (texts.isEmpty()) return;
-        List<String> remote = candidates(texts);
-        if (remote.isEmpty()) return;
-        if (remote.size() > MAX_IMAGES) throw new IOException("旧版图片数量超限");
         Path images = Files.createDirectories(source.resolve("imgs"));
-        Map<String, String> rewritten = new LinkedHashMap<>();
         int index = 1;
+        Map<String, String> rewritten = new LinkedHashMap<>();
+        for (String data : dataUrls(texts)) {
+            Downloaded image = decodeData(data);
+            String path = unused(images, index++, image.ext());
+            Files.write(images.resolve(Path.of(path).getFileName()), image.bytes());
+            rewritten.put(data, path);
+        }
+        List<String> remote = candidates(texts);
+        if (remote.size() > MAX_IMAGES) throw new IOException("旧版图片数量超限");
         for (String url : remote) {
-            Downloaded image = fetch.get(URI.create(url));
+            Downloaded image;
+            try {
+                image = fetch.get(URI.create(url));
+            } catch (IOException | RuntimeException ignored) {
+                image = new Downloaded(PLACEHOLDER, "png");
+            }
             String path = unused(images, index++, image.ext());
             Files.write(images.resolve(Path.of(path).getFileName()), image.bytes());
             rewritten.put(url, path);
         }
+        boolean empty = texts.values().stream().anyMatch(text -> EMPTY_SRC.matcher(text).find());
+        String placeholder = null;
+        if (empty) {
+            placeholder = unused(images, index, "png");
+            Files.write(images.resolve(Path.of(placeholder).getFileName()), PLACEHOLDER);
+        }
         for (var entry : texts.entrySet()) {
             String next = entry.getValue();
             for (var item : rewritten.entrySet()) next = next.replace(item.getKey(), item.getValue());
+            if (placeholder != null) next = EMPTY_SRC.matcher(next).replaceAll("$1$2" + placeholder + "$2");
             if (!next.equals(entry.getValue())) {
                 Files.writeString(source.resolve(entry.getKey()), next, StandardCharsets.UTF_8);
             }
+        }
+        if (rewritten.isEmpty() && placeholder == null) {
+            try (var leftover = Files.list(images)) {
+                if (leftover.findAny().isEmpty()) Files.deleteIfExists(images);
+            }
+        }
+    }
+
+    static List<String> dataUrls(Map<String, String> texts) {
+        var found = new LinkedHashMap<String, Boolean>();
+        for (String text : texts.values()) {
+            Matcher attrs = DATA_ATTR.matcher(text);
+            while (attrs.find()) found.put(attrs.group(1), true);
+        }
+        return new ArrayList<>(found.keySet());
+    }
+
+    static Downloaded decodeData(String url) {
+        try {
+            int comma = url.indexOf(',');
+            if (comma < 0) return new Downloaded(PLACEHOLDER, "png");
+            String meta = url.substring(5, comma);
+            String payload = url.substring(comma + 1);
+            byte[] bytes = meta.toLowerCase(Locale.ROOT).contains(";base64")
+                    ? Base64.getDecoder().decode(payload)
+                    : URLDecoder.decode(payload, StandardCharsets.UTF_8).getBytes(StandardCharsets.UTF_8);
+            return new Downloaded(bytes, extension(bytes));
+        } catch (RuntimeException | IOException e) {
+            return new Downloaded(PLACEHOLDER, "png");
         }
     }
 
