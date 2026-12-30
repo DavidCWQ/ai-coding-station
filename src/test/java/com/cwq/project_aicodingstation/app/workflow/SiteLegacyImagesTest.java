@@ -75,6 +75,13 @@ class SiteLegacyImagesTest {
     }
 
     @Test
+    void downloadAsksForFormatsTheSiteCanSave() {
+        assertFalse(SiteLegacyImages.ACCEPT.contains("avif"));
+        assertTrue(SiteLegacyImages.ACCEPT.contains("image/jpeg"));
+        assertTrue(SiteLegacyImages.ACCEPT.contains("image/png"));
+    }
+
+    @Test
     void collectsImageAttributesAndKnownHosts() {
         var urls = SiteLegacyImages.candidates(Map.of("index.html", """
                 <img src="https://images.unsplash.com/photo-1">

@@ -34,6 +34,7 @@ final class SiteLegacyImages {
     private static final Pattern IMAGE_HOST = Pattern.compile(
             "(?i)(?:^|\\.)(?:picsum\\.photos|unsplash\\.com|pixabay\\.com|pexels\\.com|imgur\\.com|placeholder\\.com|placehold\\.co|dummyimage\\.com|loremflickr\\.com|fastly\\.picsum\\.photos)$");
     private static final List<String> TEXT_FILES = List.of("index.html", "style.css", "script.js");
+    static final String ACCEPT = "image/jpeg,image/png,image/gif,image/webp,image/svg+xml,*/*;q=0.5";
 
     interface Fetch {
         Downloaded get(URI uri) throws IOException;
@@ -183,7 +184,8 @@ final class SiteLegacyImages {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(3000);
             connection.setReadTimeout(8000);
-            connection.setRequestProperty("Accept", "image/avif,image/webp,image/*,*/*;q=0.8");
+            // Unsplash 等图床会按 Accept 返回 AVIF；当前只保存 JPEG/PNG/GIF/WebP/SVG。
+            connection.setRequestProperty("Accept", ACCEPT);
             connection.setRequestProperty("Accept-Encoding", "identity");
             connection.setRequestProperty("User-Agent", "AICodingStation/1.0");
             try {

@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** 发布记录兼作持久化截图队列。租约允许进程重启后接管，尝试序号隔离迟到的同版本任务。 */
@@ -118,13 +120,17 @@ public class SiteCoverJob {
         Path temp = Files.createTempFile(dir, ".cover-", ".tmp");
         try {
             Files.write(temp, image);
+            // createTempFile 默认 600，Nginx 读不到会 403，工坊卡片就是空白封面。
+            makeReadable(temp);
             transaction.executeWithoutResult(status -> {
                 // 与切换发布使用相同的锁顺序；锁内只移动已写好的文件，不启动浏览器。
                 if (!isCurrent(task, true)) {
                     finish(task, "STALE");
                 } else if (finish(task, "READY")) {
                     try {
-                        Files.move(temp, dir.resolve(name));
+                        Path saved = dir.resolve(name);
+                        Files.move(temp, saved);
+                        makeReadable(saved);
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }
@@ -133,6 +139,12 @@ public class SiteCoverJob {
             });
         } finally {
             Files.deleteIfExists(temp);
+        }
+    }
+
+    static void makeReadable(Path file) throws IOException {
+        if (Files.getFileAttributeView(file, PosixFileAttributeView.class) != null) {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"));
         }
     }
 
