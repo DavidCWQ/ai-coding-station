@@ -1603,11 +1603,6 @@ onBeforeUnmount(() => {
     padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
 
-  .app-detail__status--chat {
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-
   .app-detail__preview-title {
     flex-wrap: wrap;
     gap: 8px;
@@ -1774,6 +1769,13 @@ onBeforeUnmount(() => {
 
 .app-detail__preview :deep(.ant-empty) {
   margin: auto;
+}
+
+@media (max-width: 768px) {
+  .app-detail__status--chat {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
 }
 
 @media (max-width: 960px) {
