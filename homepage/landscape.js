@@ -137,7 +137,7 @@ function size(){air.width=Math.min(3260,Math.ceil(scene.clientWidth*Math.min(dev
 new ResizeObserver(size).observe(scene)
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;restart()}).observe(scene)
 motion.addEventListener('change',restart);document.addEventListener('visibilitychange',restart)
-source.onload=()=>{maskRidges();loaded=true;paint();size()};source.src='mountains.webp'
+source.onload=()=>{maskRidges();loaded=true;paint();size()};source.src='/mountains.webp'
 const ink=canvas(innerWidth,innerHeight),ic=ink.getContext('2d')
 ink.id='ink';ink.setAttribute('aria-hidden','true');document.body.append(ink)
 addEventListener('resize',()=>{ink.width=innerWidth;ink.height=innerHeight})

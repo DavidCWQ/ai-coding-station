@@ -60,6 +60,7 @@
 - **个人主页与随笔**
   - `https://davidcwq.online/` 是 `homepage/` 里的个人主页，不是 Vue 项目首页；
   - 随笔不进本仓库。本机在 `D:\12_Coding\blog_notes` 把规范 MHTML 转成 HTML 文件夹后，上传到服务器 `/root/blog-notes`，由 Nginx 以 `/notes/<文件夹名>/` 提供。转换和上传不走 CD。
+  - 个人主页提供 `/` 与 `/en/` 中英文切换。简历 PDF 不进本仓库，本机放在 `D:\12_Coding\resume`，服务器放在 `/root/resume`，由 Nginx 以 `/resume/` 提供。
 
 - **基岩服管理台（MC Module，进程不在本仓库 Compose 里）**
   - 页面和 Java API 在本站；BDS 在独立目录 `mc_bedrock`。
@@ -198,7 +199,7 @@
 ### 常见问题（FAQ）
 
 - **首屏空白或 404？**  
-  通常是前端未构建或 Nginx 未正确挂载 `tmp/code_deploy`。开发使用 Vite，项目首页是 `/project`。生产需构建 `dist`，再把 Vue 的 `index.html` 改名为 `spa.html`，并覆盖 `homepage/`。随笔还要挂载 `/root/blog-notes`。
+  通常是前端未构建或 Nginx 未正确挂载 `tmp/code_deploy`。开发使用 Vite，项目首页是 `/project`。生产需构建 `dist`，再把 Vue 的 `index.html` 改名为 `spa.html`，并覆盖 `homepage/`。随笔还要挂载 `/root/blog-notes`，简历还要挂载 `/root/resume`。
 
 - **DeepSeek 无响应？**  
   检查 `DEEPSEEK_API_KEY` 是否正确配置；LangChain4j 默认会打印请求 / 响应日志，可从日志排查。

@@ -136,6 +136,7 @@ docker compose -f compose.yaml up -d mysql redis nginx postgres-rag
 - Nginx 的静态目录与 `tmp/code_deploy` 等路径一致；
 - 个人主页文件来自仓库 `homepage/`，发布后根路径 `index.html` 是个人主页，Vue 入口是 `spa.html`；
 - 随笔目录挂载 `/root/blog-notes`，对应网址 `/notes/<文件夹名>/`。这些文件不进 git，也不走 CD；
+- 简历目录挂载 `/root/resume`，对应网址 `/resume/`。PDF 不进 git，也不走 CD；
 - 外部访问域名或 IP 与这些配置匹配。
 
 生产 HTTPS 使用 Let’s Encrypt（`scripts/ssl-certbot.sh`，由 `deploy-prod.sh` 调用）：
@@ -146,6 +147,7 @@ docker compose -f compose.yaml up -d mysql redis nginx postgres-rag
 - 证书写在服务器 `certbot/`（已 gitignore），不要提交仓库；
 - `www.davidcwq.online` 若未解析到本机，可设 `CERTBOT_DOMAINS=davidcwq.online`；
 - 生产 Nginx 把 `www.davidcwq.online` 转到 `https://davidcwq.online`。接口的跨域白名单默认只有主站这一个来源，停在 `www` 上时登录和列表会 403。
+- 生产 HTTPS 同时支持 HTTP/1.1 和 HTTP/2。三个 443 站点都写了 `http2 on;`，客户端在握手时自行选择版本。
 - 调试申请可设 `CERTBOT_STAGING=1`，避免打满正式额度。
 
 网站上的基岩服台账（`/admin/mc`、`/mc`）不把 Minecraft 进程并进本仓库 Compose。生产若要启用，在服务器 `.env` 写：
