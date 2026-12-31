@@ -9,6 +9,7 @@ import com.cwq.project_aicodingstation.agent.service.AgentChatMessageService;
 import com.cwq.project_aicodingstation.agent.service.AgentChatSessionService;
 import com.cwq.project_aicodingstation.ai.AgentChatServiceFactory;
 import com.cwq.project_aicodingstation.ai.facade.AgentChatFacade;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.ai.model.StreamChunk;
 import com.cwq.project_aicodingstation.ai.guardrail.PromptGuard;
 import com.cwq.project_aicodingstation.ai.ratelimit.AiCallRateLimiter;
@@ -47,6 +48,9 @@ public class AgentChatAssistServiceImpl implements AgentChatAssistService {
     private AgentChatServiceFactory agentChatServiceFactory;
 
     @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
+
+    @Resource
     private TransactionTemplate transactionTemplate;
 
     @Resource
@@ -80,6 +84,7 @@ public class AgentChatAssistServiceImpl implements AgentChatAssistService {
                     agentChatMessageService.rewriteFromUserMessage(
                             sessionId, req.getRewriteUserMessageId(), userText, ownerUserId));
             agentChatServiceFactory.evictSession(sessionId);
+            chatMemorySummarizer.invalidateAgent(sessionId);
         } else {
             transactionTemplate.executeWithoutResult(status -> {
                 agentChatMessageService.addMessage(

@@ -10,6 +10,7 @@ import cn.hutool.core.util.StrUtil;
 import com.cwq.project_aicodingstation.ai.AICodeGeneratorService;
 import com.cwq.project_aicodingstation.ai.AICodeGeneratorServiceFactory;
 import com.cwq.project_aicodingstation.ai.enums.CodeGenTypeEnum;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.ai.model.StreamChunk;
 import com.cwq.project_aicodingstation.ai.result.HtmlFileCodeResult;
 import com.cwq.project_aicodingstation.ai.result.MultiFileCodeResult;
@@ -38,6 +39,9 @@ public class AICodeGeneratorFacade {
     private AICodeGeneratorServiceFactory aiCodeGeneratorServiceFactory;
 
     @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
+
+    @Resource
     private CodeFileSaverExecutor codeFileSaver;
 
     @Resource
@@ -56,7 +60,7 @@ public class AICodeGeneratorFacade {
         AICodeGeneratorService aiCodeGeneratorService =
                 aiCodeGeneratorServiceFactory.getAICodeGeneratorService(sessionId);
         return codeFileSaver.executeSaver(
-                aiCodeGeneratorService.generateCode(userMessage, codeGenTypeEnum),
+                aiCodeGeneratorService.generateCode(withMemory(sessionId, userMessage), codeGenTypeEnum),
                 codeGenTypeEnum, appId
         );
     }
@@ -100,9 +104,13 @@ public class AICodeGeneratorFacade {
         AICodeGeneratorService aiCodeGeneratorService =
                 aiCodeGeneratorServiceFactory.getAICodeGeneratorService(sessionId, reasoning);
         return processCodeStream(
-                TokenStreamSupport.flux(aiCodeGeneratorService.generateCodeStream(userMessage, codeGenType)),
+                TokenStreamSupport.flux(aiCodeGeneratorService.generateCodeStream(withMemory(sessionId, userMessage), codeGenType)),
                 codeGenType, appId
         );
+    }
+
+    private String withMemory(Long sessionId, String userMessage) {
+        return chatMemorySummarizer.withMemory(userMessage, chatMemorySummarizer.recallApp(sessionId));
     }
 
     private static boolean hasSavableCode(Object parsed) {

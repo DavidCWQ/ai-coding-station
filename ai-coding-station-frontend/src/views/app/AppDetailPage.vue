@@ -34,7 +34,7 @@ import { addMessage, createSession, exportHistory, listHistory, listSessions, re
 import { voteMessage } from '@/api/feedbackController'
 import { streamChatGenCode } from '@/hooks/useSSEChat'
 import {
-  workflowInfo, prepareDeploy, confirmDeploy,
+  workflowInfo, prepareDeploy, confirmDeploy, workflowTrace,
   type WorkflowInfo, type PreparedDeploy, type SiteTask,
 } from '@/api/siteWorkflow'
 import { stageLabel, useSiteRun } from '@/features/app-editor/useSiteRun'
@@ -74,6 +74,7 @@ const lifetime = new AbortController()
 const { signal } = lifetime
 const workflow = ref<WorkflowInfo>()
 const workflowError = ref('')
+const clarifyOptions = ref<string[]>([])
 const v2 = computed(() => workflow.value?.enabled === true)
 const readOnly = computed(() => v2.value && workflow.value?.readOnly)
 const prepared = ref<PreparedDeploy>()
@@ -546,6 +547,7 @@ const runSite = async (task?: SiteTask, initial = false) => {
     await loadHistory('initial')
     if (signal.aborted) return
   }
+  clarifyOptions.value = Array.isArray(result.options) ? result.options.filter(Boolean) : []
   const info = workflow.value
   if (!info?.enabled) return
   const createdIndex = appendCommittedVersion(info.versions, result)
@@ -566,6 +568,24 @@ const runSite = async (task?: SiteTask, initial = false) => {
   }
 }
 
+const restoreClarifyOptions = async () => {
+  clarifyOptions.value = []
+  const last = [...messages.value].reverse().find((row) => row.role === 'assistant' && row.id)
+  if (!last?.id || !isOwner.value) return
+  try {
+    const view = await workflowTrace(appId.value, { messageId: last.id }, signal)
+    const options = view.trace?.options
+    if (Array.isArray(options) && options.length) clarifyOptions.value = options.filter(Boolean)
+  } catch {
+    clarifyOptions.value = []
+  }
+}
+
+const chooseClarifyOption = async (option: string) => {
+  clarifyOptions.value = []
+  await sendUser(option)
+}
+
 const sendUser = async (text: string) => {
   if (!canChat.value) {
     message.warning('亲，无法在别人的作品下对话哦~')
@@ -573,6 +593,7 @@ const sendUser = async (text: string) => {
   }
   const t = text.trim()
   if (!t || chatLoading.value || deployLoading.value || prepared.value) return
+  clarifyOptions.value = []
   if (v2.value) {
     inputText.value = ''
     await runSite({
@@ -1124,6 +1145,7 @@ const initializeWorkflow = async () => {
       versionIndex.value = Math.max(0, info.versions.length - 1)
       if (appVo.value && info.deployUrl) appVo.value.deployUrl = info.deployUrl
       showCurrentVersion()
+      await restoreClarifyOptions()
       if (isOwner.value && site.pendingId(sessionId.value)) {
         await runSite()
         return
@@ -1241,6 +1263,23 @@ onBeforeUnmount(() => {
                   :reasoning="site.draft.reasoning" streaming :trust-html="false"
                 />
               </template>
+              <div
+                v-if="clarifyOptions.length && canChat && !chatLoading && !site.busy"
+                class="app-detail__choices"
+                role="group"
+                aria-label="请选择接下来要做的事"
+              >
+                <p class="app-detail__choices-title">可以选一个继续：</p>
+                <button
+                  v-for="option in clarifyOptions"
+                  :key="option"
+                  type="button"
+                  class="app-detail__choice"
+                  @click="chooseClarifyOption(option)"
+                >
+                  {{ option }}
+                </button>
+              </div>
               <a-empty
                 v-if="historyInited && !chatLoading && messages.length === 0"
                 class="app-detail__empty"
@@ -1653,6 +1692,38 @@ onBeforeUnmount(() => {
 
 .app-detail__empty {
   margin: 24px 0;
+}
+
+.app-detail__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 12px;
+  border: 1px solid rgba(5, 5, 5, 0.08);
+  border-radius: 12px;
+  background: #fafafa;
+}
+
+.app-detail__choices-title {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.app-detail__choice {
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid rgba(22, 119, 255, 0.25);
+  border-radius: 10px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.88);
+  cursor: pointer;
+}
+
+.app-detail__choice:hover {
+  border-color: #1677ff;
+  background: #f0f7ff;
 }
 
 .app-detail__chat :deep(.chat-input) {

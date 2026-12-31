@@ -131,7 +131,7 @@ onBeforeUnmount(stopExamples)
   <div class="app-home">
     <section class="app-home__hero">
       <h1 class="app-home__title">AI Coding Station</h1>
-      <p class="app-home__subtitle">与 AI 对话轻松创建应用和网站</p>
+      <p class="app-home__subtitle">与 AI 对话，把想法做成网页</p>
 
       <div class="app-home__composer">
         <div class="app-home__field">
@@ -189,9 +189,11 @@ onBeforeUnmount(stopExamples)
           :key="example.title"
           type="button"
           class="app-home__pill"
+          :aria-label="`${example.kind}：${example.title}`"
           @click="applySuggestion(example)"
         >
-          {{ example.title }}
+          <span class="app-home__pill-kind">{{ example.kind }}</span>
+          <span class="app-home__pill-title">{{ example.title }}</span>
         </button>
       </div>
     </section>
@@ -400,40 +402,80 @@ onBeforeUnmount(stopExamples)
 }
 
 .app-home__pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  max-width: 800px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 720px;
   margin: 20px auto 0;
 }
 
 .app-home__pill {
-  border: 1px solid rgba(5, 5, 5, 0.08);
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(6px);
-  padding: 8px 16px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 84px;
+  padding: 14px 14px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  color: rgba(0, 0, 0, 0.82);
+  text-align: left;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(15, 30, 60, 0.05);
+  box-shadow: 0 10px 24px rgba(15, 30, 60, 0.06);
   transition:
     transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 0.28s ease,
-    border-color 0.28s ease,
-    color 0.28s ease;
+    border-color 0.28s ease;
+}
+
+.app-home__pill-kind {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(22, 119, 255, 0.1);
+  color: #1677ff;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.app-home__pill:nth-child(1) .app-home__pill-kind {
+  background: rgba(19, 168, 158, 0.12);
+  color: #0f8f86;
+}
+
+.app-home__pill:nth-child(2) .app-home__pill-kind {
+  background: rgba(79, 70, 229, 0.12);
+  color: #4338ca;
+}
+
+.app-home__pill:nth-child(3) .app-home__pill-kind {
+  background: rgba(219, 39, 119, 0.12);
+  color: #be185d;
+}
+
+.app-home__pill:nth-child(4) .app-home__pill-kind {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.app-home__pill-title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
 }
 
 .app-home__pill:hover {
-  border-color: #1677ff;
-  color: #1677ff;
+  border-color: rgba(22, 119, 255, 0.28);
 }
 
 @media (hover: hover) {
   .app-home__pill:hover {
     transform: translateY(-3px);
-    box-shadow: 0 12px 24px rgba(15, 30, 60, 0.1);
+    box-shadow: 0 16px 28px rgba(15, 30, 60, 0.1);
   }
 }
 
@@ -513,12 +555,13 @@ onBeforeUnmount(stopExamples)
   }
 
   .app-home__pills {
+    display: flex;
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
     max-width: none;
     margin: 16px -16px 0;
-    padding: 0 16px 4px;
+    padding: 0 16px 6px;
     scrollbar-width: none;
   }
 
@@ -527,8 +570,8 @@ onBeforeUnmount(stopExamples)
   }
 
   .app-home__pill {
-    flex-shrink: 0;
-    min-height: 36px;
+    flex: 0 0 148px;
+    min-height: 78px;
   }
 
   .app-home__section {

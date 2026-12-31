@@ -1,5 +1,6 @@
 package com.cwq.project_aicodingstation.ai;
 
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.chat.service.ChatHistoryService;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -32,6 +33,9 @@ public class AICodeGeneratorServiceFactory {
     @Resource
     private RedisChatMemoryStore redisChatMemoryStore;
 
+    @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
+
     private record ServiceKey(long sessionId, boolean reasoning) {}
 
     /**
@@ -63,6 +67,7 @@ public class AICodeGeneratorServiceFactory {
 
         // 从 DB 加载历史对话到记忆中（按 sessionId）
         chatHistoryService.loadChatHistoryToMemory(sessionId, chatMemory, 20);
+        chatMemorySummarizer.recallApp(sessionId);
 
         return AiServices.builder(AICodeGeneratorService.class)
                 .chatModel(myChatModel)

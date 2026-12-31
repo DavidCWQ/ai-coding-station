@@ -2,6 +2,7 @@ package com.cwq.project_aicodingstation.ai.facade;
 
 import com.cwq.project_aicodingstation.ai.AgentChatService;
 import com.cwq.project_aicodingstation.ai.AgentChatServiceFactory;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.ai.model.StreamChunk;
 import com.cwq.project_aicodingstation.ai.utils.TokenStreamSupport;
 import jakarta.annotation.Resource;
@@ -24,6 +25,9 @@ public class AgentChatFacade {
     @Resource
     private AgentChatServiceFactory agentChatServiceFactory;
 
+    @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
+
     /**
      * 按会话发起流式对话（历史由 Factory 内记忆 + DB 预热提供）
      *
@@ -35,6 +39,7 @@ public class AgentChatFacade {
      */
     public Flux<StreamChunk> chatStream(Long sessionId, String agentCode, String systemPrompt, String userMessage) {
         AgentChatService service = agentChatServiceFactory.getAgentChatService(sessionId, agentCode);
-        return TokenStreamSupport.flux(service.chatStream(systemPrompt, userMessage));
+        String memory = chatMemorySummarizer.recallAgent(sessionId);
+        return TokenStreamSupport.flux(service.chatStream(chatMemorySummarizer.withMemory(systemPrompt, memory), userMessage));
     }
 }

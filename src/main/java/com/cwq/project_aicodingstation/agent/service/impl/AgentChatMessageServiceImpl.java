@@ -12,6 +12,7 @@ import com.cwq.project_aicodingstation.agent.mapper.AgentChatMessageMapper;
 import com.cwq.project_aicodingstation.agent.service.AgentChatMessageService;
 import com.cwq.project_aicodingstation.agent.service.AgentChatSessionService;
 import com.cwq.project_aicodingstation.agent.vo.AgentChatMessageVO;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.app.constant.AppConstant;
 import com.cwq.project_aicodingstation.chat.enums.MessageTypeEnum;
 import com.cwq.project_aicodingstation.chat.history.ChatHistoryOrder;
@@ -54,6 +55,9 @@ public class AgentChatMessageServiceImpl extends ServiceImpl<AgentChatMessageMap
 
     @Resource
     private MessageFeedbackService messageFeedbackService;
+
+    @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
 
     @Override
     public Long addMessage(Long sessionId, String agentCode, Long userId, String text, String messageType) {
@@ -200,6 +204,7 @@ public class AgentChatMessageServiceImpl extends ServiceImpl<AgentChatMessageMap
         QueryCondition after = column("create_time").gt(anchor.getCreateTime())
                 .or(column("create_time").eq(anchor.getCreateTime()).and(column("id").gt(anchor.getId())));
         this.remove(QueryWrapper.create().eq("session_id", sessionId).and(after));
+        chatMemorySummarizer.invalidateAgent(sessionId);
     }
 
     /**

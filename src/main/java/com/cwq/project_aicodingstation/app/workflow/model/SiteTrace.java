@@ -42,6 +42,12 @@ public final class SiteTrace {
         data.put("intent", intent);
     }
 
+    public synchronized void options(List<String> options) {
+        var list = data.putArray("options");
+        if (options == null) return;
+        options.stream().limit(4).forEach(item -> list.add(clip(item, 80)));
+    }
+
     public synchronized void stage(String stage, int attempt, long elapsedMs) {
         data.withArray("stages").addObject().put("stage", stage).put("attempt", attempt).put("ms", (int) elapsedMs);
     }

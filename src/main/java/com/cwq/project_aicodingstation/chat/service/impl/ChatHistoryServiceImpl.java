@@ -2,6 +2,7 @@ package com.cwq.project_aicodingstation.chat.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.app.constant.AppConstant;
 import com.cwq.project_aicodingstation.app.entity.App;
 import com.cwq.project_aicodingstation.app.mapper.AppMapper;
@@ -65,6 +66,9 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
 
     @Resource
     private MessageFeedbackService messageFeedbackService;
+
+    @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
 
     /**
      * 校验是否可读取该会话下的历史：
@@ -243,6 +247,7 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
             BusinessAssert.requireTrue(this.updateById(update), ErrorCode.BUSINESS_ERROR, "更新发言失败");
         }
         removeAfter(sessionId, anchor.getCreateTime(), anchor.getId());
+        chatMemorySummarizer.invalidateApp(sessionId);
         return next;
     }
 
@@ -265,7 +270,9 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
         BusinessAssert.equals(anchor.getSessionId(), sessionId, ErrorCode.PARAMS_ERROR, "消息不属于该会话");
         BusinessAssert.equals(MessageTypeEnum.AI.getValue(), anchor.getMessageType(),
                 ErrorCode.PARAMS_ERROR, "只能从一次生成结果继续");
-        return removeAfter(sessionId, anchor.getCreateTime(), anchor.getId());
+        List<Long> removed = removeAfter(sessionId, anchor.getCreateTime(), anchor.getId());
+        chatMemorySummarizer.invalidateApp(sessionId);
+        return removed;
     }
 
     @Override

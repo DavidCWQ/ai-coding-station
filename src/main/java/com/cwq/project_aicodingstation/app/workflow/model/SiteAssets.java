@@ -61,18 +61,62 @@ final class SiteAssets {
         return "abstract";
     }
 
+    /** 图库检索词：先用预定义主题，再把常见中文题材收成 1 到 3 个英文词。 */
+    static String keywords(String text) {
+        String mapped = topic(text);
+        if (!"abstract".equals(mapped)) return mapped;
+        String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
+        if (lower.matches("(?s).*(音箱|喇叭|speaker).*")) return "smart speaker";
+        if (lower.matches("(?s).*(婚礼|wedding).*")) return "wedding";
+        if (lower.matches("(?s).*(电影|影片|movie|复仇者|漫威).*")) return "movie";
+        if (lower.matches("(?s).*(花店|花束|flower).*")) return "flower shop";
+        if (lower.matches("(?s).*(书店|bookstore|图书).*")) return "bookstore";
+        if (lower.matches("(?s).*(简历|resume|办公室|office).*")) return "office";
+        if (lower.matches("(?s).*(手机|电脑|耳机|相机|产品|product).*")) return "product";
+        return "abstract";
+    }
+
+    static String need(String purpose, String text, String aspect) {
+        return purpose + "|" + keywords(text) + "|" + aspect;
+    }
+
+    static Need parseNeed(String need) {
+        String text = need == null ? "" : need;
+        String[] parts = text.split("\\|", 3);
+        String purpose = parts.length == 3 ? parts[0] : text;
+        String raw = parts.length == 3 ? parts[1].strip().toLowerCase(Locale.ROOT) : "";
+        String aspectText = parts.length == 3 ? parts[2] : text;
+        String aspect = aspectText.contains("竖") || aspectText.contains("portrait") ? "portrait"
+                : aspectText.contains("方") || aspectText.contains("square") ? "square" : "landscape";
+        String mapped = keywords(text);
+        String search = SiteBrief.KEYWORDS.matcher(raw).matches() ? raw : mapped;
+        return new Need(purpose, mapped, search, aspect);
+    }
+
+    /** Pexels 只接受预定义主题；具体物件先落到最接近的一类。 */
+    static String libraryTopic(String text) {
+        String mapped = topic(text);
+        if (!"abstract".equals(mapped)) return mapped;
+        return switch (keywords(text)) {
+            case "smart speaker", "product", "movie", "office" -> "technology";
+            case "wedding", "flower shop", "bookstore" -> "architecture";
+            default -> "abstract";
+        };
+    }
+
     /** 主 agent 给出关键词时按关键词找图，否则只用预定义主题。 */
     String collect(List<String> needs, List<SiteBrief.Image> planned, Path uploadsRoot, Path src) {
         if (!planned.isEmpty()) {
             // 关键词对不上预定义主题时，沿用需求原文的主题选内置插画。
-            String general = topic(String.join(" ", needs));
+            String general = String.join(" ", needs);
             return collect(planned.stream().map(item -> {
-                String topic = topic(item.purpose() + ' ' + item.keywords());
-                return new Need(item.purpose(), "abstract".equals(topic) ? general : topic, item.keywords(), item.aspect());
+                String raw = item.keywords() == null ? "" : item.keywords().strip().toLowerCase(Locale.ROOT);
+                String topic = keywords(item.purpose() + ' ' + raw + ' ' + general);
+                String search = SiteBrief.KEYWORDS.matcher(raw).matches() ? raw : topic;
+                return new Need(item.purpose(), topic, search, item.aspect());
             }).toList(), uploadsRoot, src);
         }
-        return collect(needs.stream().map(need -> new Need(need, topic(need), topic(need),
-                need.contains("竖") ? "portrait" : need.contains("方形") ? "square" : "landscape")).toList(), uploadsRoot, src);
+        return collect(needs.stream().map(SiteAssets::parseNeed).toList(), uploadsRoot, src);
     }
 
     private String collect(List<Need> needs, Path uploadsRoot, Path src) {
@@ -93,11 +137,12 @@ final class SiteAssets {
                 }
                 if (added) continue;
                 // abstract 是没有匹配到主题时的占位词，拿去搜图没有意义。
-                var photo = "abstract".equals(need.keywords()) ? Optional.<StockImages.Photo>empty()
+                var photo = "abstract".equals(need.keywords()) || !SiteBrief.KEYWORDS.matcher(need.keywords()).matches()
+                        ? Optional.<StockImages.Photo>empty()
                         : pixabay.fetch(need.keywords(), need.aspect(), pages);
                 photo.ifPresent(value -> pages.add(value.page()));
                 if (photo.isPresent() && inventory.addPhoto(need.purpose(), "Pixabay", "Pixabay Content License", photo.get())) continue;
-                photo = pexels.fetch(need.topic(), need.aspect());
+                photo = pexels.fetch(libraryTopic(need.topic() + " " + need.keywords()), need.aspect());
                 if (photo.isPresent() && inventory.addPhoto(need.purpose(), "Pexels",
                         "Pexels License; credit photographer and Pexels", photo.get())) continue;
                 String name = switch (need.topic()) {

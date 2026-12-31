@@ -46,6 +46,7 @@ export interface SiteResult {
   baseMessageId?: string
   publishRequested?: boolean
   deployMessageId?: string
+  options?: string[]
 }
 
 export type AgentName = 'router' | 'lead' | 'search' | 'site' | 'html' | 'css' | 'js'
@@ -83,6 +84,7 @@ export interface RunTrace {
     note?: string
   }
   checks?: Partial<Record<'structure' | 'build' | 'smoke', 'passed' | 'failed'>>
+  options?: string[]
 }
 
 /** 迁移前的旧版本没有 trace，只有版本自带的 assets 和 validation。 */

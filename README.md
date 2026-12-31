@@ -110,7 +110,7 @@ mvn spring-boot:run
 
 > 确保本地 MySQL、Redis、PostgreSQL(pgvector) 与 `application*.yml` 中配置一致；也可以使用仓库自带的 `compose.yaml` 启动依赖服务，详见 `docs/README.md`。
 >
-> 新的建站流程还需要先执行 `sql/010_site_workflow.sql`、`sql/011_site_release.sql`、`sql/012_site_run_trace.sql`，并启动站点预览和浏览器检查。步骤见 [`docs/site-workflow.md`](./docs/site-workflow.md)。Pixabay 密钥只放在本地 `application-local.yml` 或服务器 `.env`，不要写进仓库。
+> 本地 MySQL 已有数据卷时，还要执行 `sql/013_chat_memory_summary.sql`。新的建站流程还需要先执行 `sql/010_site_workflow.sql`、`sql/011_site_release.sql`、`sql/012_site_run_trace.sql`，并启动站点预览和浏览器检查。步骤见 [`docs/site-workflow.md`](./docs/site-workflow.md)。Pixabay 密钥只放在本地 `application-local.yml` 或服务器 `.env`，不要写进仓库。
 
 ### 启动前端（Web 控制台）
 
