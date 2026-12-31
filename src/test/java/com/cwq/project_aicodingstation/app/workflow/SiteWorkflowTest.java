@@ -2,6 +2,7 @@ package com.cwq.project_aicodingstation.app.workflow;
 
 import com.cwq.project_aicodingstation.ai.AICodeGeneratorServiceFactory;
 import com.cwq.project_aicodingstation.ai.guardrail.PromptGuard;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.ai.ratelimit.AiCallRateLimiter;
 import com.cwq.project_aicodingstation.app.config.AppDeployConfig;
 import com.cwq.project_aicodingstation.app.dto.AppChatGenCodeRequest;
@@ -38,6 +39,7 @@ class SiteWorkflowTest {
     final SiteBuilder builder = mock(SiteBuilder.class);
     final AICodeGeneratorServiceFactory memory = mock(AICodeGeneratorServiceFactory.class);
     final ChatHistoryService history = mock(ChatHistoryService.class);
+    final ChatMemorySummarizer summaries = mock(ChatMemorySummarizer.class);
     final UserLoginVO user = new UserLoginVO();
     JdbcTemplate db;
     SiteRuns runs;
@@ -79,14 +81,19 @@ class SiteWorkflowTest {
             return next;
         });
         versions = new SiteVersions(access, builder, new AppDeployConfig(), root.toString(), "http://127.0.0.1:8090");
-        var proxy = new ProxyFactory(new SiteRuns(access, history, versions));
+        when(summaries.recallApp(anyLong())).thenReturn("");
+        when(summaries.withMemory(any(), any())).thenAnswer(c -> {
+            String body = c.getArgument(0);
+            return body == null ? "" : body;
+        });
+        var proxy = new ProxyFactory(new SiteRuns(access, history, versions, summaries));
         proxy.addAdvice(new TransactionInterceptor(new com.mybatisflex.spring.FlexTransactionManager(),
                 new AnnotationTransactionAttributeSource()));
         runs = (SiteRuns) proxy.getProxy();
         workflow = new SiteWorkflowOrchestrator(runs, versions, builder, model, mock(PromptGuard.class),
                 mock(AiCallRateLimiter.class), memory, new com.cwq.project_aicodingstation.config.JsonConfig()
                         .jacksonObjectMapper(new org.springframework.http.converter.json.Jackson2ObjectMapperBuilder()), 30, 2);
-        when(model.route(anyString(), anyBoolean(), any())).thenAnswer(c -> new SiteModel.Plan(
+        when(model.route(anyString(), anyBoolean(), any(), any())).thenAnswer(c -> new SiteModel.Plan(
                 c.getArgument(1, Boolean.class) ? "MODIFY" : "GENERATE", false, "", List.of(), List.of()));
         when(model.collect(any(), any(), any(), any())).thenReturn("[]");
         when(model.generate(any(), any(), any()))
@@ -255,7 +262,7 @@ class SiteWorkflowTest {
 
     @Test void deploymentOnlyDoesNotGenerateOrPublish() {
         execute(request("A",null));
-        when(model.route(eq("publish"), eq(true), any())).thenReturn(new SiteModel.Plan("DEPLOY",true,"",List.of(),List.of()));
+        when(model.route(eq("publish"), eq(true), any(), any())).thenReturn(new SiteModel.Plan("DEPLOY",true,"",List.of(),List.of()));
         assertThat(execute(request("publish",102L))).contains("result").doesNotContain("delta");
         assertThat(runs.status(1,10,"id-publish")).containsEntry("deployMessageId","102").doesNotContainKey("previewUrl");
         assertThat(versions.list(1,2)).hasSize(1);
@@ -283,5 +290,17 @@ class SiteWorkflowTest {
         assertThat(execute(req)).containsExactly("result","done");
         verify(memory).invalidateCommittedSession(2L);
         assertThat(runs.context(runs.begin(request("green",102L),10,"new"))).isEqualTo("coffee");
+    }
+
+    @Test void contextIncludesOverflowSummary() {
+        execute(request("coffee",null));
+        when(summaries.recallApp(2L)).thenReturn("第一轮要求海军蓝");
+        when(summaries.withMemory(any(), any())).thenAnswer(c -> {
+            String body = c.getArgument(0);
+            String summary = c.getArgument(1);
+            if (summary == null || summary.isBlank()) return body == null ? "" : body;
+            return "【长期记忆，后续轮次仍需遵守】\n" + summary + (body == null || body.isBlank() ? "" : "\n\n" + body);
+        });
+        assertThat(runs.context(runs.begin(request("green",102L),10,"memory"))).contains("第一轮要求海军蓝").contains("coffee");
     }
 }

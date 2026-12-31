@@ -1,6 +1,7 @@
 package com.cwq.project_aicodingstation.chat.controller;
 
 import com.cwq.project_aicodingstation.ai.AICodeGeneratorServiceFactory;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.app.version.CodeVersionService;
 import com.cwq.project_aicodingstation.app.workflow.SiteAccess;
 import com.cwq.project_aicodingstation.chat.dto.ChatExportRequest;
@@ -65,6 +66,9 @@ public class ChatController {
 
     @Resource
     private SiteAccess siteAccess;
+
+    @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
 
     /**
      * 按需获取登录用户：未登录时返回 null（用于匿名可读接口），其余异常继续抛出。
@@ -168,6 +172,7 @@ public class ChatController {
         String text = chatHistoryService.prepareRewrite(
                 req.getAppId(), req.getSessionId(), req.getUserMessageId(), req.getMessage(), userVO);
         aiCodeGeneratorServiceFactory.evict(req.getSessionId());
+        chatMemorySummarizer.invalidateApp(req.getSessionId());
         try {
             codeVersionService.pruneOrphans(req.getAppId(), req.getSessionId());
         } catch (RuntimeException ex) {

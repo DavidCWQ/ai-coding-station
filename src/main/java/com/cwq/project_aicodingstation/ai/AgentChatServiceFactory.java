@@ -2,6 +2,7 @@ package com.cwq.project_aicodingstation.ai;
 
 import com.cwq.project_aicodingstation.agent.enums.AgentCodeEnum;
 import com.cwq.project_aicodingstation.agent.service.AgentChatMessageService;
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.ai.guardrail.InputGuardrailProperties;
 import com.cwq.project_aicodingstation.ai.guardrail.SafeInputGuardrail;
 import com.cwq.project_aicodingstation.ai.rag.retriever.ContentRetrieverFactory;
@@ -44,6 +45,9 @@ public class AgentChatServiceFactory {
     private RedisChatMemoryStore redisChatMemoryStore;
 
     @Resource
+    private ChatMemorySummarizer chatMemorySummarizer;
+
+    @Resource
     private ObjectProvider<ContentRetrieverFactory> retrieverFactoryProvider;
 
     @Resource
@@ -81,6 +85,7 @@ public class AgentChatServiceFactory {
                 .maxMessages(30)
                 .build();
         agentChatMessageService.loadChatHistoryToMemory(sessionId, chatMemory, 30);
+        chatMemorySummarizer.recallAgent(sessionId);
 
         AiServices<AgentChatService> aiServices = AiServices.builder(AgentChatService.class)
                 .chatModel(myChatModel)

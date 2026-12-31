@@ -73,7 +73,15 @@ class SiteModelTest {
             "整站重做,true,CLARIFY,false", "怎么部署,true,CHAT,false", "暂时不要上线,true,CHAT,false",
             "改个标题,false,CLARIFY,false", "做个官网,true,CLARIFY,false",
             "做一家咖啡馆的官网，首屏放一张照片，菜单可以按咖啡和茶切换,false,GENERATE,false",
-            "把标题颜色改掉，再做个首页,false,CLARIFY,false"
+            "把标题颜色改掉，再做个首页,false,CLARIFY,false",
+            "介绍复仇者联盟系列电影的ppt,false,GENERATE,false",
+            "生成一个介绍复仇者联盟系列电影的ppt，网页形式就行,false,GENERATE,false",
+            "6页的ppt,false,CLARIFY,false",
+            "请搜索一下再生成ppt，最新系列的复联已经上映,true,MODIFY,false",
+            "生成一个贪吃蛇小游戏,false,GENERATE,false",
+            "写一份产品使用说明文档,false,GENERATE,false",
+            "来一个番茄钟,false,GENERATE,false",
+            "做一份个人简历页,false,GENERATE,false"
     })
     void deterministicIntent(String text, boolean hasBase, String action, boolean publish) {
         var plan = route(text, hasBase);
@@ -82,6 +90,36 @@ class SiteModelTest {
         if ("CHAT".equals(action) || "CLARIFY".equals(action)) assertFalse(plan.clarification().isBlank());
         if ("MODIFY".equals(action)) assertTrue(plan.assetNeeds().isEmpty());
         verifyNoInteractions(chat, stream);
+    }
+
+    @Test
+    void treatsSpacedPptAndPriorTopicAsAWebpageRequest() {
+        assertEquals("介绍复仇者联盟系列电影的ppt", IntentRouter.normalize("介绍复仇者联盟系列电影的p p t"));
+        assertEquals("介绍复仇者联盟系列电影的ppt", IntentRouter.normalize("介绍复仇者联盟系列电影的p\u2006p\u2006t"));
+        assertEquals("GENERATE", route("介绍复仇者联盟系列电影的p p t", false).action());
+        assertEquals("MODIFY", route("请搜索一下，在重建ppt，最新系列电影已经上映了。如果ppt有图会更好", true).action());
+        assertEquals("GENERATE", model.route("直接生成", false,
+                "用户：介绍复仇者联盟系列电影的ppt\n回复：请说明要介绍的主题，我按可翻页的网页来做。",
+                new SiteTrace()).action());
+        assertEquals("CLARIFY", model.route("直接生成", false, "用户：6页\n回复：请说明要介绍的主题。",
+                new SiteTrace()).action());
+        var genericChoice = model.route("做一套可翻页的幻灯片", false,
+                "用户：6页的ppt\n回复：请说明要做什么，我按网页来做。\n选项：做一份产品说明页|做一套可翻页的幻灯片|做一个可以玩的小游戏",
+                new SiteTrace());
+        assertEquals("CLARIFY", genericChoice.action());
+        assertTrue(genericChoice.clarification().contains("幻灯片"));
+        verifyNoInteractions(chat, stream);
+    }
+
+    @Test
+    void acceptsModelGenerateAsModifyWhenABaselineExists() {
+        when(chat.chat(any(ChatRequest.class))).thenReturn(response("""
+                {"action":"GENERATE","publishRequested":false,"clarification":"","assetNeeds":[],"changeScope":["内容"]}
+                """));
+        assertEquals("MODIFY", route("按刚才说的把角色介绍补全", true).action());
+        var routed = org.mockito.ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chat).chat(routed.capture());
+        assertTrue(routed.getValue().messages().getFirst().toString().contains("浏览器里打开"));
     }
 
     @Test
@@ -108,6 +146,35 @@ class SiteModelTest {
             assertEquals(Map.of("type", "disabled"), thinkingOf(request));
         }
         verifyNoInteractions(stream);
+    }
+
+    @Test
+    void treatsImageReplacementQuestionsAsModifyAndKeepsSpeakerKeywords() {
+        var plan = route("能找到对应音箱图片并代替展位图吗？", true);
+        assertEquals("MODIFY", plan.action());
+        assertEquals(List.of("配图|smart speaker|横版"), plan.assetNeeds());
+        assertEquals("GENERATE", route("写一份智能音箱使用手册", false).action());
+        assertEquals(List.of("首屏|smart speaker|横版"), route("写一份智能音箱使用手册", false).assetNeeds());
+        verifyNoInteractions(chat, stream);
+    }
+
+    @Test
+    void acceptsLooseRouterJsonAndClarifyOptions() {
+        when(chat.chat(any(ChatRequest.class))).thenReturn(
+                response("""
+                        {"action":"MODIFY","publishRequested":false,"clarification":"","assetNeeds":[{"purpose":"配图","keywords":"smart speaker","aspect":"landscape"}],"changeScope":["图片"]}
+                        """),
+                response("""
+                        {"action":"CLARIFY","publishRequested":false,"clarification":"要把当前占位图换成该音箱的实际或相近图片吗？","assetNeeds":[],"changeScope":[],"options":["请把当前占位图换成该音箱的实际或相近图片","先保持现在的占位图"]}
+                        """));
+        assertEquals(List.of("配图|smart speaker|横版"), route("页面上的图再看看", true).assetNeeds());
+        var clarify = route("这个再考虑一下", true);
+        assertEquals("CLARIFY", clarify.action());
+        assertEquals("要把当前占位图换成该音箱的实际或相近图片吗？", clarify.clarification());
+        assertEquals(List.of("请把当前占位图换成该音箱的实际或相近图片", "先保持现在的占位图"), clarify.options());
+        assertEquals("MODIFY", model.route("请把当前占位图换成该音箱的实际或相近图片", true,
+                "用户：能换图吗\n回复：要换吗\n选项：请把当前占位图换成该音箱的实际或相近图片|先保持现在的占位图",
+                new SiteTrace()).action());
     }
 
     @Test
@@ -307,7 +374,7 @@ class SiteModelTest {
     }
 
     private Plan route(String message, boolean hasBase) {
-        return model.route(message, hasBase, new SiteTrace());
+        return model.route(message, hasBase, "", new SiteTrace());
     }
 
     private String collect(Plan plan, Path uploads, Path target) {

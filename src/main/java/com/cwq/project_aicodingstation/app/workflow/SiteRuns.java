@@ -1,5 +1,6 @@
 package com.cwq.project_aicodingstation.app.workflow;
 
+import com.cwq.project_aicodingstation.ai.memory.ChatMemorySummarizer;
 import com.cwq.project_aicodingstation.app.dto.AppChatGenCodeRequest;
 import com.cwq.project_aicodingstation.chat.service.ChatHistoryService;
 import com.cwq.project_aicodingstation.common.error.ErrorCode;
@@ -20,12 +21,15 @@ public class SiteRuns {
     private final JdbcTemplate db;
     private final ChatHistoryService history;
     private final SiteVersions versions;
+    private final ChatMemorySummarizer summaries;
 
-    public SiteRuns(SiteAccess access, ChatHistoryService history, SiteVersions versions) {
+    public SiteRuns(SiteAccess access, ChatHistoryService history, SiteVersions versions,
+                    ChatMemorySummarizer summaries) {
         this.access = access;
         this.db = access.db;
         this.history = history;
         this.versions = versions;
+        this.summaries = summaries;
     }
 
     // Lock only for claiming the request. Never hold a DB transaction across a model or browser call.
@@ -43,6 +47,7 @@ public class SiteRuns {
                     rs.getObject(4, Long.class), false);
         }, user, app, req.getRequestId());
         if (!existing.isEmpty()) return existing.getFirst();
+        if (req.getRetryOf() != null && summaries != null) summaries.invalidateApp(session);
         access.activate(app);
         Long expected = db.queryForObject("select edit_id from site_state where app_id=? for update", Long.class, app);
         Long base = req.getBaseMessageId();
@@ -120,6 +125,8 @@ public class SiteRuns {
                 result.put("publishRequested", true);
                 result.put("deployMessageId", rs.getString(key == null ? "base_id" : "message_id"));
             }
+            var options = storedOptions(rs.getString("run_id"));
+            if (!options.isEmpty()) result.put("options", options);
             result.values().removeIf(Objects::isNull);
             return result;
         }, app, user, request);
@@ -132,7 +139,7 @@ public class SiteRuns {
         Long cursor = run.base();
         while (cursor != null && turns.size() < 8) {
             var rows = db.queryForList("""
-                    select v.base_id,left(u.message,800) as prompt from site_version v
+                    select v.base_id,left(u.message,1200) as prompt from site_version v
                     join site_run r on r.run_id=v.run_id join chat_history u on u.id=r.user_message_id
                     where v.message_id=? and v.app_id=? and v.session_id=? and u.is_deleted=0
                     """, cursor, run.app(), run.session());
@@ -140,18 +147,55 @@ public class SiteRuns {
             turns.addFirst((String) rows.getFirst().get("prompt"));
             cursor = (Long) rows.getFirst().get("base_id");
         }
+        if (turns.isEmpty()) {
+            var earlier = db.queryForList("""
+                    select left(u.message,800) as prompt from site_run r
+                    join chat_history u on u.id=r.user_message_id
+                    where r.session_id=? and r.app_id=? and r.status='SUCCEEDED' and u.is_deleted=0
+                    order by r.created_at desc limit 8
+                    """, run.session(), run.app());
+            for (var row : earlier.reversed()) turns.addLast((String) row.get("prompt"));
+        }
         // Clarifications belong to a particular baseline, not to every later branch.
         var clarifications = db.queryForList("""
-                select left(u.message,600) as prompt,left(a.message,600) as answer from site_run r
+                select r.run_id,left(u.message,800) as prompt,left(a.message,800) as answer from site_run r
                 join chat_history u on u.id=r.user_message_id join chat_history a on a.id=r.message_id
                 where r.session_id=? and r.app_id=? and r.intent in ('CHAT','CLARIFY') and r.status='SUCCEEDED'
                 and (r.base_id=? or (r.base_id is null and ? is null))
-                order by r.created_at desc limit 3
+                order by r.created_at desc limit 8
                 """, run.session(), run.app(), run.base(), run.base());
         for (var row : clarifications.reversed()) {
-            turns.addLast("用户：" + row.get("prompt") + "\n回复：" + row.get("answer"));
+            String turn = "用户：" + row.get("prompt") + "\n回复：" + row.get("answer");
+            var options = storedOptions((String) row.get("run_id"));
+            if (!options.isEmpty()) turn += "\n选项：" + String.join("|", options);
+            turns.addLast(turn);
         }
-        return String.join("\n", turns);
+        String body = String.join("\n", turns);
+        if (summaries == null) return body;
+        return summaries.withMemory(body, summaries.recallApp(run.session()));
+    }
+
+    /** 过程表缺失时仍返回任务结果，选项只是附加信息。 */
+    private List<String> storedOptions(String runId) {
+        if (runId == null || runId.isBlank()) return List.of();
+        try {
+            var rows = db.queryForList("select trace from site_run_trace where run_id=?", runId);
+            return rows.isEmpty() ? List.of() : optionList((String) rows.getFirst().get("trace"));
+        } catch (RuntimeException ignored) {
+            return List.of();
+        }
+    }
+
+    private List<String> optionList(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        var node = versions.json(raw);
+        if (node == null || !node.path("options").isArray()) return List.of();
+        var options = new ArrayList<String>();
+        for (var item : node.path("options")) {
+            if (item.isTextual() && !item.asText().isBlank()) options.add(item.asText());
+            if (options.size() == 4) break;
+        }
+        return options;
     }
 
     void stage(Run run, String stage, String intent, int attempt) {

@@ -294,10 +294,12 @@ public class SiteWorkflowOrchestrator {
 
         void execute() throws IOException {
             boolean replacing = req.getReplaceImage() != null;
+            String prior = replacing ? "" : runs.context(run);
             Plan plan = replacing ? new Plan("MODIFY", false, "", List.of(), List.of("图片"))
-                    : model.route(req.getMessage(), run.base() != null, trace);
+                    : model.route(req.getMessage(), run.base() != null, prior, trace);
             intent = plan.action();
             trace.intent(intent);
+            trace.options(plan.options());
             String reply;
             SiteVersions.Candidate candidate = null;
             String reasoning = null;
@@ -357,9 +359,10 @@ public class SiteWorkflowOrchestrator {
                 brief = model.brief(plan, req.getMessage(), context, trace);
             }
             String research = null;
-            if (!replacing && model.needsResearch(req.getMessage(), brief)) {
+            String researchInput = req.getMessage() + "\n" + context;
+            if (!replacing && model.needsResearch(researchInput, brief)) {
                 enter("RESEARCH");
-                research = model.research(req.getMessage(), brief, trace);
+                research = model.research(researchInput, brief, trace);
             }
             enter("ASSETS");
             String assets = versions.inheritCredits(run.base(), model.collect(plan, brief, uploads, seed));

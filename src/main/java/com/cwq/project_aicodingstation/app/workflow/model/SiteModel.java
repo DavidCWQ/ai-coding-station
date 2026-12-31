@@ -16,10 +16,16 @@ import java.util.concurrent.CancellationException;
 @Service
 public class SiteModel {
     public record Plan(String action, boolean publishRequested, String clarification,
-                       List<String> assetNeeds, List<String> changeScope) {
+                       List<String> assetNeeds, List<String> changeScope, List<String> options) {
         public Plan {
             assetNeeds = List.copyOf(assetNeeds);
             changeScope = List.copyOf(changeScope);
+            options = options == null ? List.of() : List.copyOf(options);
+        }
+
+        public Plan(String action, boolean publishRequested, String clarification,
+                    List<String> assetNeeds, List<String> changeScope) {
+            this(action, publishRequested, clarification, assetNeeds, changeScope, List.of());
         }
     }
 
@@ -65,8 +71,12 @@ public class SiteModel {
     }
 
     public Plan route(String message, boolean hasBase, SiteTrace trace) {
+        return route(message, hasBase, "", trace);
+    }
+
+    public Plan route(String message, boolean hasBase, String context, SiteTrace trace) {
         checkCancelled();
-        return router.route(message, hasBase, trace);
+        return router.route(message, hasBase, context, trace);
     }
 
     /** 只有多文件新建需要分工；局部修改改动小，单次生成更快也更稳。 */
